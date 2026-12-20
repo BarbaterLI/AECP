@@ -57,6 +57,8 @@ h3{margin:14px 0 4px;font-size:13px;color:var(--dim)}
 <option>process</option><option>image</option><option>net</option><option>dns</option></select>
 <input id=ftxt placeholder="路径/文本过滤" style="flex:1;min-width:160px">
 <input id=fpid placeholder="PID" style="width:90px">
+<input id=fhl placeholder="高亮词(取色标记)" style="width:120px">
+<input type=color id=fhc value="#e05555" style="width:36px;height:27px">
 <span id=count style="color:var(--dim);align-self:center">0 事件</span>
 </div><div id=tl><div id=tlinner></div></div></div>
 <div id=summary class=view style="display:none"></div>
@@ -185,6 +187,8 @@ function layoutTL(){
   inner.style.height=Math.max(1,VS.length*ROWH)+"px";
   renderTL();
 }
+let HL={word:"",color:"#e05555"};
+["fhl","fhc"].forEach(id=>{const el=$("#"+id);el.oninput=()=>{HL.word=$("#fhl").value.toLowerCase();HL.color=$("#fhc").value;renderTL();};});
 function renderTL(){
   const top=tl.scrollTop,h=tl.clientHeight;
   const first=Math.max(0,Math.floor(top/ROWH)-5);
@@ -195,7 +199,7 @@ function renderTL(){
     html+=`<div class="row" style="top:${i*ROWH}px">
     <span class=ts>${e.ts}</span><span class=pid>${e.pid}</span>
     <span class="cat c-${e.cat}">${e.cat}${e.attribution==="inferred"?' <span class=inf>⧉</span>':""}</span>
-    <span class=op>${esc(e.op)}</span><span class=path>${esc(e.path||"")}</span></div>`;
+    <span class=op>${esc(e.op)}</span><span class=path>${esc(e.path||"")}</span>${HL.word&&(e.path||"").toLowerCase().includes(HL.word)?`<style>.row.hl span.path{color:${HL.color};font-weight:700}</style><span class=hl></span>`:""}</div>`;
   }
   inner.innerHTML=html;
 }
