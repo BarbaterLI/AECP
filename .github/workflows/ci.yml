@@ -1,0 +1,30 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: deps
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-mingw-w64-x86-64-win32 mingw-w64-x86-64-dev \
+          binutils-mingw-w64-x86-64 mingw-w64-common wine64 python3 zip
+    - name: test (linux native)
+      run: make test
+    - name: cross build (win64)
+      run: |
+        echo 'x86_64-w64-mingw32-gcc-win32 --version' | sh
+        make cross
+    - name: wine smoke
+      run: |
+        wine64 build/win64/aecp.exe version
+        build/mkpe /tmp/wsmoke.exe plain
+        wine64 build/win64/aecp.exe check 'Z:\tmp\wsmoke.exe' --json /tmp/wsmoke.json
+        python3 -c "import json;d=json.load(open('/tmp/wsmoke.json'));assert d['pe']['machine']=='x86_64'"
+    - name: size assert (4MB budget)
+      run: bash tools/size-assert.sh build/win64
+    - name: license check
+      run: bash tools/license-check.sh
+    - name: dist
+      run: make dist && ls -la dist/

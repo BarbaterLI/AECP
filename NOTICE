@@ -1,0 +1,19 @@
+AECP v1.0.0 — third-party notices
+==================================
+
+This product is licensed under the Apache License 2.0 (see LICENSE).
+
+v1.0 vendors no third-party C sources. The following techniques and
+formats were informed by study of these projects (no code copied):
+
+- Microsoft Detours (MIT) — import-table replacement mechanism (reference only)
+- MinHook (BSD-2-Clause) — planned v1.x vendoring target (not yet vendored)
+- Detect It Easy (MIT) — packer heuristics thresholds (entropy > 7.4)
+- capa (Apache-2.0) / YARA (BSD-3) — rule semantics inspiration
+
+Windows headers are used via mingw-w64 ( mingw-w64 public domain / ZPL,
+runtime: BSD-style ZPL license ) at build time only; no source included.
+
+If MinHook is vendored in a future release, its full BSD-2-Clause license
+text and copyright (Copyright (C) 2009-2025 TsudaKageyu) will be added
+to this file and the source tree at third_party/minhook/.

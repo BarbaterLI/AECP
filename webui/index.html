@@ -1,0 +1,214 @@
+<!doctype html><html lang=zh><head><meta charset=utf-8>
+<title>AECP</title><style>
+:root{--bg:#0f1216;--fg:#d7dde3;--card:#171b21;--acc:#4f9cf7;--line:#242a33;
+--dim:#8b96a3;--hi:#e05555;--warn:#d7a447;--ok:#57b569}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line)}
+header b{font-size:17px;color:var(--acc)}
+#tabs{display:flex;gap:4px;padding:8px 18px;border-bottom:1px solid var(--line)}
+.tab{padding:6px 14px;border-radius:8px;cursor:pointer;color:var(--dim)}
+.tab.on{background:var(--card);color:var(--acc)}
+main{padding:14px 18px}
+#banner{display:none;background:#3a2410;color:var(--warn);padding:6px 18px;font-size:13px}
+#banner.on{display:block}
+.card{background:var(--card);border-radius:10px;padding:14px 18px;margin:12px 0}
+.kv{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dashed var(--line)}
+.kv span{color:var(--dim)}.kv b{font-weight:600;word-break:break-all;text-align:right}
+.pill{display:inline-block;padding:0 9px;border-radius:99px;font-size:11px;margin:2px 6px 2px 0}
+.p-info{background:#23303a}.p-low{background:#2b3b23}.p-medium{background:#5a4a1c}.p-high{background:#5c2020}
+.bar{height:6px;border-radius:4px;background:#242a33;margin:4px 0 12px}
+.bar i{display:block;height:100%;border-radius:4px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500}td{font:12px ui-monospace,monospace}
+#filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+#filters input,#filters select{background:var(--card);border:1px solid var(--line);color:var(--fg);
+border-radius:7px;padding:5px 10px;outline:none}
+#tl{position:relative;height:70vh;overflow:auto;background:var(--card);border-radius:10px}
+#tlinner{position:relative}
+.row{display:flex;position:absolute;left:0;right:0;height:26px;align-items:center;
+border-bottom:1px solid #1c2129;font:12px ui-monospace,monospace;white-space:nowrap}
+.row:hover{background:#1d232c}
+.row .ts{width:90px;color:var(--dim)}.row .pid{width:70px;color:var(--dim)}
+.row .cat{width:110px}.row .op{width:90px;color:var(--acc)}
+.row .path{flex:1;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.row .inf{color:var(--warn)}
+.c-file{color:#d7a447}.c-registry{color:#c17bd7}.c-process{color:#57b569}.c-thread{color:#57b569}
+.c-image{color:#4f9cf7}.c-net{color:#e07b55}.c-dns{color:#e07b55}.c-api{color:#f76e8e}
+.c-mem{color:#f76e8e}.c-env{color:#8b96a3}.c-sys{color:#8b96a3}
+#deps svg{width:100%;height:520px}
+#foot{margin:24px 0;padding:12px;border-top:1px solid var(--line);color:var(--dim);font-size:12px}
+button{background:var(--acc);color:#0f1216;border:0;border-radius:7px;padding:6px 16px;
+font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--dim);border:1px solid var(--line)}
+h3{margin:14px 0 4px;font-size:13px;color:var(--dim)}
+</style></head><body>
+<header><b>AECP</b><span style="color:var(--dim)">程序行为分析器 · 静态体检 + 动态时间线</span>
+<span style="flex:1"></span><button class=ghost id=pause>暂停</button></header>
+<div id=tabs><div class="tab on" data-t=overview>概览</div><div class=tab" data-t=timeline>时间线</div>
+<div class=tab data-t=deps>依赖</div><div class=tab data-t=strings>字符串</div>
+<div class=tab data-t=report>报告</div></div>
+<div id=banner></div>
+<main>
+<div id=overview class=view></div>
+<div id=timeline class=view style="display:none">
+<div id=filters>
+<select id=fcat><option value="">全部类别</option><option>file</option><option>registry</option>
+<option>process</option><option>image</option><option>net</option><option>dns</option></select>
+<input id=ftxt placeholder="路径/文本过滤" style="flex:1;min-width:160px">
+<input id=fpid placeholder="PID" style="width:90px">
+<span id=count style="color:var(--dim);align-self:center">0 事件</span>
+</div><div id=tl><div id=tlinner></div></div></div>
+<div id=deps class=view style="display:none"></div>
+<div id=strings class=view style="display:none"></div>
+<div id=report class=view style="display:none"></div>
+</main>
+<div id=foot>⚠ AECP 是分析器不是沙箱：伴随运行 = 真实执行，未知样本请在隔离环境运行。本报告非安全保证。</div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+let EVENTS=[],DROPS={},paused=false,SIG={};
+const ROWH=26;
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===t));
+  document.querySelectorAll(".view").forEach(v=>v.style.display=v.id===t.dataset.t?"":"none");
+  if(t.dataset.t==="timeline") renderTL();
+});
+/* ---------- fetch snapshot ---------- */
+fetch("/api/report").then(r=>r.json()).then(d=>{SIG=d;renderOverview(d);renderDeps(d);renderStrings(d);})
+.catch(()=>$("#overview").innerHTML="<div class=card>无报告数据</div>");
+/* ---------- overview ---------- */
+function renderOverview(d){
+  const p=d.pe||{},ind=d.indicators||[];
+  const score=(d.risk_score!=null)?d.risk_score:estimate();
+  function estimate(){let s=0;(ind||[]).forEach(i=>s+=({info:0,low:2,medium:8,high:18})[i.severity]||0);
+    return Math.min(100,s);}
+  const col=score>=60?"var(--hi)":score>=25?"var(--warn)":"var(--ok)";
+  let h=`<div class=card><div style="display:flex;gap:20px;align-items:center">
+   <div style="width:96px;height:96px;border-radius:50%;border:8px solid ${col};
+   display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700">${score}</div>
+   <div><div style="font-weight:600">风险分 Risk Score</div>
+   <div style="color:var(--dim);font-size:12px">≥60 高风险：勿在宿主机伴随运行</div></div></div></div>`;
+  h+="<div class=card>";
+  const kv=(k,v)=>h+=`<div class=kv><span>${k}</span><b>${esc(v==null||v===""?"—":v)}</b></div>`;
+  kv("路径",d.file&&d.file.path);kv("SHA-256",d.file&&d.file.sha256);
+  kv("MD5",d.file&&d.file.md5);kv("imphash",d.file&&d.file.imphash);
+  kv("机器/位数",(p.machine||"?")+" / "+(p.bitness||"?"));
+  kv("子系统",p.subsystem);kv(".NET 托管",p.managed?"是":"否");
+  kv("TLS 回调",p.tls_callbacks);kv("Overlay",p.overlay_size?p.overlay_size+" B":"无");
+  kv("UAC Manifest",p.manifest_uac||"—");kv("PDB",p.pdb_path||"—");
+  kv("加壳证据",(p.packer&&p.packer.names||[]).join(", ")||"无");
+  kv("签名",(d.signature&&d.signature.state)||"unknown");
+  h+="</div>";
+  h+="<div class=card><h3>指标 Indicators</h3>";
+  (ind||[]).forEach(i=>h+=`<div class=row style="position:relative;height:auto;padding:4px 0">
+    <span class="pill p-${i.severity}">${i.severity}</span>
+    <code style="color:var(--acc)">${esc(i.id)}</code> <span>${esc(i.desc_zh||i.desc_en||"")}</span>
+    <span style="color:var(--dim);font-size:11px"> ${esc(i.desc_en||"")}</span></div>`);
+  h+="</div>";
+  $("#overview").innerHTML=h;
+}
+/* ---------- deps ---------- */
+function renderDeps(d){
+  const dlls=d.dlls||[];
+  let h="<div class=card><table><tr><th>name</th><th>resolved</th><th>conf</th><th>hijack</th></tr>";
+  dlls.forEach(x=>h+=`<tr><td>${esc(x.name)}</td><td>${esc(x.resolved||"—")}</td>
+   <td>${(x.confidence||0).toFixed(2)}</td>
+   <td>${x.hijackable?'<span class="pill p-high">HIJACK RISK</span>':x.missing?"missing":"—"}</td></tr>`);
+  h+="</table></div><div class=card><h3>依赖图（红线=劫持风险）</h3><svg id=depgraph></svg></div>";
+  $("#deps").innerHTML=h;
+  drawGraph(dlls);
+}
+function drawGraph(dlls){
+  const svg=$("#depgraph"); if(!svg)return;
+  const W=svg.clientWidth||860,H=500,n=dlls.length;
+  let g="";
+  g+=`<circle cx="${W/2}" cy="${H/2}" r="20" fill="#4f9cf7"/><text x="${W/2}" y="${H/2+4}" text-anchor="middle" fill="#0f1216" font-size="9" font-weight="700">EXE</text>`;
+  dlls.forEach((d,i)=>{
+    const a=(i/Math.max(1,n))*2*Math.PI-Math.PI/2;
+    const x=W/2+Math.cos(a)*230,y=H/2+Math.sin(a)*215;
+    const col=d.hijackable?"#e05555":d.missing?"#8b96a3":"#57b569";
+    g+=`<line x1="${W/2}" y1="${H/2}" x2="${x}" y2="${y}" stroke="#242a33"/>`;
+    g+=`<circle cx="${x}" cy="${y}" r="8" fill="${col}"/>`;
+    g+=`<text x="${x}" y="${y-14}" text-anchor="middle" fill="#d7dde3" font-size="11">${esc(d.name)}</text>`;
+  });
+  svg.innerHTML=g;
+}
+/* ---------- strings ---------- */
+function renderStrings(d){
+  const ss=(d.pe&&d.pe.strings)||[];
+  let h="<div class=card><h3>分类字符串（敏感默认掩码）</h3><table>";
+  ss.slice(0,400).forEach(s=>{
+    if(s.cls==0)return;
+    const cls=["plain","URL","registry","mutex","path/PDB","suspicious","sensitive"][s.cls]||"";
+    h+=`<tr><td style="width:90px;color:var(--dim)">${cls}</td>
+    <td>${esc(redact(s.s))}${s.wide?' <span class="pill p-info">W</span>':""}</td></tr>`;
+  });
+  h+="</table></div>";
+  $("#strings").innerHTML=h;
+}
+function redact(s){
+  return String(s).replace(/(c:\\users\\)[^\\]+/i,"$1***")
+    .replace(/(https?:\/\/[^\/?#\s]+\/?)[^]*/i,"$1***")
+    .replace(/((?:password|token|secret|key)=)[^\s,]*/gi,"$1***");
+}
+/* ---------- timeline: virtual scroll ---------- */
+const tl=$("#tl"),inner=$("#tlinner");
+let VS=[],scroll=0;
+function filterEvents(){
+  const cat=$("#fcat").value,txt=$("#ftxt").value.toLowerCase(),pid=$("#fpid").value;
+  VS=EVENTS.filter(e=>(!cat||e.cat===cat)&&(!pid||String(e.pid)===pid)&&
+    (!txt||String(e.path||"").toLowerCase().includes(txt)||String(e.op).includes(txt)));
+  $("#count").textContent=VS.length+" 事件";
+  layoutTL();
+}
+["fcat","ftxt","fpid"].forEach(id=>$("#"+id).oninput=filterEvents);
+function layoutTL(){
+  inner.style.height=Math.max(1,VS.length*ROWH)+"px";
+  renderTL();
+}
+function renderTL(){
+  const top=tl.scrollTop,h=tl.clientHeight;
+  const first=Math.max(0,Math.floor(top/ROWH)-5);
+  const last=Math.min(VS.length,first+Math.ceil(h/ROWH)+10);
+  let html="";
+  for(let i=first;i<last;i++){
+    const e=VS[i];
+    html+=`<div class="row" style="top:${i*ROWH}px">
+    <span class=ts>${e.ts}</span><span class=pid>${e.pid}</span>
+    <span class="cat c-${e.cat}">${e.cat}${e.attribution==="inferred"?' <span class=inf>⧉</span>':""}</span>
+    <span class=op>${esc(e.op)}</span><span class=path>${esc(e.path||"")}</span></div>`;
+  }
+  inner.innerHTML=html;
+}
+tl.onscroll=renderTL;
+$("#pause").onclick=()=>{paused=!paused;$("#pause").textContent=paused?"恢复":"暂停";};
+/* ---------- websocket ---------- */
+function wsConnect(){
+  const proto=location.protocol==="https:"?"wss":"ws";
+  const ws=new WebSocket(proto+"//"+location.host+location.pathname.replace(/\/$/,"")+"/ws");
+  ws.onmessage=ev=>{
+    if(paused)return;
+    try{
+      const e=JSON.parse(ev.data);
+      if(e.banner){DROPS=e.banner;showBanner();return;}
+      if(e.snapshot){EVENTS=e.snapshot.events||EVENTS;renderTL();return;}
+      EVENTS.push(e);
+      if(EVENTS.length>200000)EVENTS.shift();
+      if($("#timeline").style.display!=="none"&&VS.length){VS.push(e);layoutTL();}
+      else if(VS===EVENTS){layoutTL();}
+    }catch(_){}
+  };
+  ws.onclose=()=>setTimeout(wsConnect,2000);
+}
+function showBanner(){
+  const t=Object.values(DROPS).reduce((a,b)=>a+b,0);
+  const b=$("#banner");
+  if(t>0){b.classList.add("on");
+    b.textContent=`⚠ 背压降级：已丢弃 ${t} 条事件（${Object.entries(DROPS).map(([k,v])=>k+"×"+v).join(" ")}）`;
+  } else b.classList.remove("on");
+}
+wsConnect();
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+</script></body></html>
