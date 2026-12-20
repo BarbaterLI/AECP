@@ -177,5 +177,42 @@ assert len(lines)==2, lines
 json.loads(lines[0]); json.loads(lines[1])"
 t $? "batch mode"
 
+# 11. v1.1 features: defense fields, granular hashes, dos stub window, sysmon tag
+python3 -c "
+import json
+d=json.load(open('$BUILD/plain.json'))
+pe=d['pe']
+assert 'defense' in pe and pe['defense']['aslr']==True, pe.get('defense')
+assert 'hashes_granular' in pe, 'granular missing'
+assert any(s['name']=='.text' for s in pe['hashes_granular']['sections'])
+assert 'timestamps' in pe and pe['timestamps']['coff']==1526600244
+"
+t $? "v1.1: defense+granular+timestamps in report"
+python3 -c "
+import json
+d=json.load(open('$BUILD/rich.json'))
+pe=d['pe']
+assert 'rich_tools_decoded' in pe, 'rich decode missing'
+assert pe['rich_valid']==True"
+t $? "v1.1: rich decode in report"
+# 12. sysmon tag mapping via evq binary
+cat > "$BUILD/st.c" <<EOC
+#include <libaecp/util/util.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+int main(){
+    sbuf o; sb_init(&o);
+    ev_t e={0}; e.cat=EC_PROC; e.op="create"; e.pid=1; e.tid=1; e.path="";
+    ev_to_json(&e,&o);
+    int ok=strstr(o.s,"sysmon_tag\":1")!=NULL;
+    printf("%s\n",ok?"SYSMON_OK":"SYSMON_FAIL");
+    return ok?0:1;
+}
+EOC
+gcc -O2 -Isrc "$BUILD/st.c" "$LINUX/util/evq.o" "$LINUX/util/util.o" "$LINUX/util/jsonw.o" -o "$BUILD/st" -lm
+"$BUILD/st" | grep -q SYSMON_OK
+t $? "v1.1: sysmon tag mapping"
+
 echo "=== tests: $PASS pass / $FAIL fail ==="
 exit $FAIL

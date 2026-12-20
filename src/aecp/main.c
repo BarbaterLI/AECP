@@ -44,6 +44,26 @@ static int do_check(const char *path, const char *json_out, const char *html_out
         sb_free(&h);
     }
     fprintf(stderr,"risk score: %d/100\n",report_risk_score(&rc));
+    /* v1.1 human summary: defense + timestamps + rich tools */
+    {
+        pe_defense_t df; pe_defense(p,&df);
+        fprintf(stderr,"defense: DEP=%s ASLR=%s CFG=%s%s\n",
+            df.dep?"on":"OFF",df.aslr?"on":"OFF",df.cfg?"on":"OFF",
+            df.wx_sections?"  [W+X sections!]":"");
+        pe_ts_t ts; pe_timestamps(p,&ts);
+        if(ts.coff) fprintf(stderr,"timestamp: coff=%u%s%s\n",ts.coff,
+            ts.coff_future?" (FUTURE-DATED!)":"", ts.coff_zero?" (zero)":"");
+        if(p->nrich&&p->rich_valid){
+            fprintf(stderr,"rich: valid, %zu tools:",p->nrich);
+            for(size_t i=0;i<p->nrich&&i<5;i++){
+                const char *nm=pe_rich_tool_name(p->rich[i].prod,p->rich[i].build);
+                fprintf(stderr," %s",nm?nm:"?");
+            }
+            fprintf(stderr,"\n");
+        }
+        if(p->nrich&&!p->rich_valid)
+            fprintf(stderr,"rich: INVALID CHECKSUM (repacked/tampered)\n");
+    }
     sb_free(&out);
     dep_graph_free(dg); dep_ctx_free(c); pe_free(p);
     return 0;
