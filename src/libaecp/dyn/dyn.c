@@ -28,6 +28,13 @@ static const GUID KW_FILE_PROVIDER      = {0xedd08927,0x9cc4,0x4e65,{0xb9,0x70,0
 static const GUID KW_REGISTRY_PROVIDER  = {0x70eb4f03,0xc1de,0x4f73,{0xa0,0x51,0x33,0xd1,0x3d,0x54,0x13,0xbd}};
 static const GUID KW_NETWORK_PROVIDER   = {0x7dd42a49,0x5329,0x4832,{0x8d,0xfd,0x43,0xd9,0x79,0x15,0x3a,0x88}};
 static const GUID KW_DNS_PROVIDER       = {0x1c95126e,0x7eea,0x49a9,{0xa3,0xfe,0xa3,0x78,0xb0,0x3d,0xdb,0x4d}};
+/* v1.1 deep sources (research F2, manifest-verified GUIDs) */
+static const GUID KW_WININET_PROVIDER  = {0x43d1a55c,0x76d6,0x4f7e,{0x99,0x5c,0x64,0xc7,0x11,0xe5,0xca,0xfe}};
+static const GUID KW_DOTNET_PROVIDER    = {0xe13c0d23,0xccbc,0x4e12,{0x93,0x1b,0xd9,0xcc,0x2e,0xee,0x27,0xe4}};
+static const GUID KW_TSKSCHED_PROVIDER  = {0xde7b24ea,0x73c8,0x4a09,{0x98,0x5d,0x5b,0xda,0xdc,0xfa,0x90,0x17}};
+static const GUID KW_SERVICES_PROVIDER   = {0x0063715b,0xeeda,0x4007,{0x94,0x29,0xad,0x52,0x6f,0x62,0x69,0x6e}};
+static const GUID KW_CODEINT_PROVIDER    = {0x4ee76bd8,0x3cf4,0x44a0,{0xa0,0xac,0x39,0x37,0x64,0x3e,0x37,0xa3}};
+static const GUID KW_WER_PROVIDER        = {0xabce23e7,0xde45,0x4366,{0x86,0x31,0x84,0xfa,0x6c,0x52,0x59,0x52}};
 
 
 mon_session *mon_open(void){
@@ -147,6 +154,52 @@ static void WINAPI etw_cb(PEVENT_RECORD rec){
         case 10: dyn_push_ev(m,EC_NET,"send","",pid,tid,NULL,false); break;
         case 11: dyn_push_ev(m,EC_NET,"recv","",pid,tid,NULL,false); break;
         }
+    } else if(IsEqualGUID(g,&KW_WININET_PROVIDER)){
+        /* WinINet: 102 URL, 104 request info, 200 HTTP request, 301 TCP, DNS_QUERY.
+         * UserData carries counted/UNC strings; extract URL for 102/200 heuristically. */
+        wchar_t u[2048];
+        switch(rec->EventHeader.EventDescriptor.Id){
+        case 102: case 200:
+            if(counted_wstr(rec,u,2048))
+                push_ev_w(m,EC_NET,"url",u,pid,tid,NULL,false);
+            break;
+        case 104:
+            if(counted_wstr(rec,u,2048))
+                push_ev_w(m,EC_NET,"http-request",u,pid,tid,NULL,false);
+            break;
+        case 301:
+            if(counted_wstr(rec,u,2048))
+                push_ev_w(m,EC_NET,"tcp-connect",u,pid,tid,NULL,false);
+            break;
+        case 26: /* DNS_QUERY opcode-style event in WinINet */
+            if(counted_wstr(rec,u,2048))
+                push_ev_w(m,EC_DNS,"query",u,pid,tid,NULL,false);
+            break;
+        default: break;
+        }
+    } else if(IsEqualGUID(g,&KW_DOTNET_PROVIDER)){
+        if(rec->EventHeader.EventDescriptor.Id==141||rec->EventHeader.EventDescriptor.Id==145){
+            dyn_push_ev(m,EC_IMG,"jit","",pid,tid,NULL,false);
+        } else if(rec->EventHeader.EventDescriptor.Id==154 /*AssemblyLoad v4*/){
+            dyn_push_ev(m,EC_IMG,"assembly-load","",pid,tid,NULL,false);
+        }
+    } else if(IsEqualGUID(g,&KW_TSKSCHED_PROVIDER)){
+        if(rec->EventHeader.EventDescriptor.Id==106)
+            dyn_push_ev(m,EC_SYS,"task-registered","",pid,tid,NULL,false);
+        else if(rec->EventHeader.EventDescriptor.Id==118)
+            dyn_push_ev(m,EC_SYS,"task-startup-trigger","",pid,tid,NULL,false);
+    } else if(IsEqualGUID(g,&KW_SERVICES_PROVIDER)){
+        if(rec->EventHeader.EventDescriptor.Id==105)
+            dyn_push_ev(m,EC_SYS,"service-status","",pid,tid,NULL,false);
+    } else if(IsEqualGUID(g,&KW_CODEINT_PROVIDER)){
+        switch(rec->EventHeader.EventDescriptor.Id){
+        case 3001: case 3025: dyn_push_ev(m,EC_SYS,"unsigned-driver-load","",pid,tid,NULL,false); break;
+        case 3037: dyn_push_ev(m,EC_SYS,"unsigned-image-load","",pid,tid,NULL,false); break;
+        default: break;
+        }
+    } else if(IsEqualGUID(g,&KW_WER_PROVIDER)){
+        if(rec->EventHeader.EventDescriptor.Id==1000||rec->EventHeader.EventDescriptor.Id==1001)
+            dyn_push_ev(m,EC_SYS,"wer-report","",pid,tid,NULL,false);
     } else if(IsEqualGUID(g,&KW_DNS_PROVIDER)){
         if(rec->EventHeader.EventDescriptor.Id==3006||rec->EventHeader.EventDescriptor.Id==3008)
             dyn_push_ev(m,EC_DNS,rec->EventHeader.EventDescriptor.Id==3006?"query":"response","",
@@ -186,8 +239,15 @@ int mon_etw_target(mon_session *m, uint32_t pid){
         {&KW_REGISTRY_PROVIDER,0x100|0x200|0x400|0x1000|0x2000|0x4000},
         {&KW_NETWORK_PROVIDER, 0x10|0x20},
         {&KW_DNS_PROVIDER,     0xFFFFFFFFFFFFFFFFULL},
+        /* v1.1 deep sources */
+        {&KW_WININET_PROVIDER, 0x1|0x2|0x4|0x10},                  /* handles|http|conn|https */
+        {&KW_DOTNET_PROVIDER,  0x10|0x8},                           /* JIT|Loader */
+        {&KW_TSKSCHED_PROVIDER, 0xFFFFFFFFFFFFFFFFULL},
+        {&KW_SERVICES_PROVIDER, 0xFFFFFFFFFFFFFFFFULL},
+        {&KW_CODEINT_PROVIDER,  0xFFFFFFFFFFFFFFFFULL},
+        {&KW_WER_PROVIDER,      0xFFFFFFFFFFFFFFFFULL},
     };
-    for(size_t i=0;i<5;i++){
+    for(size_t i=0;i<sizeof en/sizeof*en;i++){
         EVENT_FILTER_DESCRIPTOR fd={0};
         ULONG pids[2]={pid,0};
         fd.Ptr=(ULONGLONG)pids; fd.Size=sizeof(pids); fd.Type=EVENT_FILTER_TYPE_PID;

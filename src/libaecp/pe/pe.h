@@ -44,6 +44,7 @@ typedef struct {
     uint32_t count;
 } pe_rich_tool;
 
+
 typedef struct {
     /* file */
     char *path;
@@ -81,6 +82,32 @@ typedef struct {
     /* packer evidence */
     char *packer_names[8]; int packer_nnames, packer_score;
 } pe_obj;
+
+/* ---- v1.1 check support types ---- */
+typedef struct {
+    bool dep, aslr, aslr_he, cfg, gs, ci, nx_compat, wx_sections;
+} pe_defense_t;
+typedef struct {
+    uint32_t coff, dbg, pdb_stamp;
+    bool coff_future, coff_zero, coff_dosepoch;
+    bool dbg_present, dbg_future, dbg_zero, pdb_present, res_present;
+    bool conflict;
+} pe_ts_t;
+typedef struct { char *dll, *fn; } pe_depr_t;
+typedef struct {
+    bool valid, dup_prodid, rich_import_mismatch;
+    uint32_t linker_hdr;
+} pe_richchk_t;
+typedef struct {
+    char *tool; uint16_t prod, build; uint32_t count;
+} pe_rich_dec;
+bool pe_defense(const pe_obj *p, pe_defense_t *out);
+void pe_timestamps(const pe_obj *p, pe_ts_t *out);
+bool pe_checksum_valid(const pe_obj *p);
+bool pe_dos_stub_std(const pe_obj *p);
+size_t pe_deprecated_imports(const pe_obj *p, pe_depr_t *out, size_t max);
+bool pe_rich_crosscheck(const pe_obj *p, pe_richchk_t *out);
+const char *pe_rich_tool_name(uint16_t prod, uint16_t build);
 
 pe_obj *pe_load(const char *path);
 void     pe_free(pe_obj *p);

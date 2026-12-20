@@ -45,7 +45,7 @@ h3{margin:14px 0 4px;font-size:13px;color:var(--dim)}
 </style></head><body>
 <header><b>AECP</b><span style="color:var(--dim)">程序行为分析器 · 静态体检 + 动态时间线</span>
 <span style="flex:1"></span><button class=ghost id=pause>暂停</button></header>
-<div id=tabs><div class="tab on" data-t=overview>概览</div><div class=tab" data-t=timeline>时间线</div>
+<div id=tabs><div class="tab on" data-t=overview>概览</div><div class="tab" data-t=summary>聚合</div><div class=tab" data-t=timeline>时间线</div>
 <div class=tab data-t=deps>依赖</div><div class=tab data-t=strings>字符串</div>
 <div class=tab data-t=report>报告</div></div>
 <div id=banner></div>
@@ -59,6 +59,7 @@ h3{margin:14px 0 4px;font-size:13px;color:var(--dim)}
 <input id=fpid placeholder="PID" style="width:90px">
 <span id=count style="color:var(--dim);align-self:center">0 事件</span>
 </div><div id=tl><div id=tlinner></div></div></div>
+<div id=summary class=view style="display:none"></div>
 <div id=deps class=view style="display:none"></div>
 <div id=strings class=view style="display:none"></div>
 <div id=report class=view style="display:none"></div>
@@ -74,6 +75,7 @@ document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===t));
   document.querySelectorAll(".view").forEach(v=>v.style.display=v.id===t.dataset.t?"":"none");
   if(t.dataset.t==="timeline") renderTL();
+  if(t.dataset.t==="summary") renderSummary();
 });
 /* ---------- fetch snapshot ---------- */
 fetch("/api/report").then(r=>r.json()).then(d=>{SIG=d;renderOverview(d);renderDeps(d);renderStrings(d);})
@@ -110,6 +112,21 @@ function renderOverview(d){
   $("#overview").innerHTML=h;
 }
 /* ---------- deps ---------- */
+function renderSummary(){
+  /* Procmon-style GROUP BY over EVENTS */
+  const byProc={},byCat={},byPath={},byRemote={};
+  EVENTS.forEach(e=>{
+    byProc[e.pid]=(byProc[e.pid]||0)+1;
+    byCat[e.cat]=(byCat[e.cat]||0)+1;
+    if(e.cat==="file"||e.cat==="registry") byPath[e.path]=(byPath[e.path]||0)+1;
+    if(e.cat==="net"&&e.path) { const m=e.path.match(/^(?:https?:\/\/)?([^\/:]+)/); if(m) byRemote[m[1]]=(byRemote[m[1]]||0)+1; }
+  });
+  const rows=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,30);
+  const tbl=(t,data)=>`<h3>${t}</h3><table>${rows(data).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("")}</table>`;
+  $("#summary").innerHTML=`<div class=card>
+    ${tbl("按进程 By process",byProc)}${tbl("按类别 By category",byCat)}
+    ${tbl("按文件/键 By path",byPath)}${tbl("按远端 By remote (follow-stream)",byRemote)}</div>`;
+}
 function renderDeps(d){
   const dlls=d.dlls||[];
   let h="<div class=card><table><tr><th>name</th><th>resolved</th><th>conf</th><th>hijack</th></tr>";

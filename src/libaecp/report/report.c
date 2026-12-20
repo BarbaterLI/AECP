@@ -123,6 +123,66 @@ void report_json(const report_ctx *rc, sbuf *out){
     jw_key(&j,"product"); jw_str(&j,p->product);
     jw_key(&j,"file_version"); jw_str(&j,p->fileversion);
     jw_key(&j,"file_entropy"); jw_dbl(&j,p->file_entropy);
+    /* v1.1: granular hashes (pev pehash style) */
+    jw_key(&j,"hashes_granular"); jw_obj_begin(&j);
+    {
+        /* headers hash: [0, e_lfanew+24+optsz) */
+        size_t hlen=(size_t)p->e_lfanew+24+0xF0;
+        if(hlen<p->size){
+            char h[65]; sha256_hex(p->data,hlen,h);
+            jw_key(&j,"headers_sha256"); jw_str(&j,h);
+        }
+        /* no-overlay hash: [0, size-overlay) */
+        if(p->overlay_size){
+            char h[65]; sha256_hex(p->data,p->size-(size_t)p->overlay_size,h);
+            jw_key(&j,"no_overlay_sha256"); jw_str(&j,h);
+        }
+        jw_key(&j,"sections"); jw_arr_begin(&j);
+        for(int i=0;i<p->nsec;i++){
+            const pe_section *sc=&p->secs[i];
+            if(sc->raddr>=p->size||!sc->rsize) continue;
+            size_t n=sc->raddr+sc->rsize>p->size?p->size-sc->raddr:sc->rsize;
+            char h[65]; sha256_hex(p->data+sc->raddr,n,h);
+            jw_obj_begin(&j);
+            jw_key(&j,"name"); jw_str(&j,sc->name);
+            jw_key(&j,"sha256"); jw_str(&j,h);
+            jw_obj_end(&j);
+        }
+        jw_arr_end(&j);
+    }
+    jw_obj_end(&j);
+    /* v1.1: defense posture + timestamps + rich decode */
+    {
+        pe_defense_t df;
+        if(pe_defense(p,&df)){
+            jw_key(&j,"defense"); jw_obj_begin(&j);
+            jw_key(&j,"dep");  jw_bool(&j,df.dep);
+            jw_key(&j,"aslr"); jw_bool(&j,df.aslr);
+            jw_key(&j,"cfg");  jw_bool(&j,df.cfg);
+            jw_key(&j,"ci");   jw_bool(&j,df.ci);
+            jw_obj_end(&j);
+        }
+        pe_ts_t ts;
+        pe_timestamps(p,&ts);
+        jw_key(&j,"timestamps"); jw_obj_begin(&j);
+        jw_key(&j,"coff"); jw_int(&j,ts.coff);
+        jw_key(&j,"coff_zero"); jw_bool(&j,ts.coff_zero);
+        jw_key(&j,"coff_future"); jw_bool(&j,ts.coff_future);
+        jw_key(&j,"debug"); jw_int(&j,ts.dbg);
+        jw_obj_end(&j);
+        if(p->nrich){
+            jw_key(&j,"rich_tools_decoded"); jw_arr_begin(&j);
+            for(size_t i=0;i<p->nrich;i++){
+                const char *nm=pe_rich_tool_name(p->rich[i].prod,p->rich[i].build);
+                jw_obj_begin(&j);
+                jw_key(&j,"prod"); jw_int(&j,p->rich[i].prod);
+                jw_key(&j,"tool"); jw_str(&j,nm?nm:"unknown");
+                jw_key(&j,"count"); jw_int(&j,p->rich[i].count);
+                jw_obj_end(&j);
+            }
+            jw_arr_end(&j);
+        }
+    }
     jw_key(&j,"packer"); jw_obj_begin(&j);
     jw_key(&j,"names"); jw_arr_begin(&j);
     for(int i=0;i<p->packer_score&&i<8;i++) if(p->packer_names[i]) jw_str(&j,p->packer_names[i]);

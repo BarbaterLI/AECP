@@ -96,7 +96,48 @@ int pe_indicators(const pe_obj *p, void (*emit)(const char *id,int sev,
     /* OVERLAY */
     if(p->overlay_size>0x10000)
         ADD("AECP-LAYOUT-004",2,"存在较大 overlay(附加数据)","large overlay present (appended data)");
-    /* SIG (windows-only live data filled by report) */
+    /* ---- v1.1 A-group: defense posture / timestamps / checksum / stub ---- */
+    {
+        pe_defense_t df;
+        if(pe_defense(p,&df)){
+            if(!df.dep)  ADD("AECP-DEF-001",2,"DEP 未启用","DEP/NX disabled");
+            if(!df.aslr) ADD("AECP-DEF-002",1,"ASLR 未启用","ASLR disabled");
+            if(!df.cfg)  ADD("AECP-DEF-003",1,"CFG(控制流防护)未启用","Control Flow Guard disabled");
+            if(df.wx_sections) ADD("AECP-SEC-004",3,"存在 W+X 节(无 DEP 效益)","writable+executable section (W^X violation)");
+        }
+        pe_ts_t ts;
+        pe_timestamps(p,&ts);
+        if(ts.coff_zero)   ADD("AECP-TS-001",1,"COFF 时间戳为零(复现构建/规避取证)","zeroed COFF timestamp");
+        else if(ts.coff_future) ADD("AECP-TS-002",2,"COFF 时间戳在未来(伪造/时钟异常)","future-dated COFF timestamp");
+        else if(ts.coff_dosepoch) ADD("AECP-TS-003",1,"COFF 时间戳早于 1995(可疑)","COFF timestamp predates 1995");
+        if(ts.conflict&&ts.dbg>1000000000ULL&&ts.coff>1000000000ULL) ADD("AECP-TS-004",2,"COFF 与调试目录时间戳矛盾(>4年差)","COFF vs debug timestamp conflict");
+        if(!pe_checksum_valid(p)&&p->timestamp)
+            ADD("AECP-CHK-001",1,"PE 校验和无效(非零但不匹配)","PE checksum mismatch");
+        if(!pe_dos_stub_std(p))
+            ADD("AECP-DOS-001",2,"DOS stub 消息非标准(自定义 stub/混淆器痕迹)","non-standard DOS stub message");
+    }
+    /* deprecated imports (bounded: first 6) */
+    {
+        pe_depr_t deps[32];
+        size_t nd=pe_deprecated_imports(p,deps,32);
+        if(nd) ADD("AECP-IMP-001",1,"含弃用/风险 API 导入(列表见报告)","deprecated/risky API imports present");
+        for(size_t i=0;i<nd&&i<32;i++){ free(deps[i].dll); free(deps[i].fn); }
+    }
+    /* Rich cross-validation */
+    {
+        pe_richchk_t rc;
+        if(pe_rich_crosscheck(p,&rc)){
+            if(rc.dup_prodid)        ADD("AECP-RICH-001",1,"Rich 重复 prodid(手工拼头痕迹)","duplicate Rich prodid");
+            if(rc.rich_import_mismatch) ADD("AECP-RICH-002",2,"有导入但 Rich 计数为零(头被改写)","imports present but zero Rich counts");
+        }
+    }
+    /* defense posture positive info items */
+    {
+        pe_defense_t df;
+        if(pe_defense(p,&df)){
+            if(df.dep&&df.aslr&&df.cfg) ADD("AECP-DEF-010",0,"防御基线齐备(DEP+ASLR+CFG)","defense baseline present (DEP+ASLR+CFG)");
+        }
+    }
     (void)0;
     for(int i=0;i<n;i++) emit(list[i].id,list[i].sev,list[i].zh,list[i].en,ctx);
     return n;
