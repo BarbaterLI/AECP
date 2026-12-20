@@ -20,6 +20,7 @@ typedef struct {
 
 void report_json(const report_ctx *rc, sbuf *out);
 void report_html(const report_ctx *rc, sbuf *out);
+void report_image_embed(const pe_obj *p, sbuf *html);
 const char *report_sev_name(int sev);
 int  report_risk_score(const report_ctx *rc);   /* 0..100 */
 #endif

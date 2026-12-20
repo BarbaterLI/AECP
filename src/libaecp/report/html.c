@@ -131,6 +131,8 @@ void report_html(const report_ctx *rc, sbuf *out){
             sb_puts(out,"</div>"); }
         sb_puts(out,"</div>");
     }
+    h2(out,"可视化 / Visualization");
+    report_image_embed(p,out);
     h2(out,"指标 / Indicators");
     sb_puts(out,"<div class=card>");
     rowctx rctx={out,1};

@@ -79,9 +79,28 @@ size_t evq_pop(evq *q, ev_t *out, size_t n){
     return cnt;
 }
 
+/* Sysmon event-tag vocabulary (research F2): map our cat+op to Sysmon IDs */
+static int sysmon_tag(uint8_t cat, const char *op){
+    if(cat==EC_PROC){
+        if(!strcmp(op,"create")) return 1;
+        if(!strcmp(op,"exit")) return 5;
+        if(!strcmp(op,"poll-see")) return 1;
+    }
+    if(cat==EC_NET){ if(!strcmp(op,"connect")||!strcmp(op,"estab")) return 3; }
+    if(cat==EC_IMG) return 7;
+    if(cat==EC_FILE){
+        if(!strcmp(op,"create")) return 11;
+        if(!strcmp(op,"delete")) return 26;
+        return 11;
+    }
+    if(cat==EC_REG) return 12;
+    if(cat==EC_DNS) return 22;
+    return 0;
+}
 void ev_to_json(const ev_t *e, sbuf *out){
     jw j; jw_init(&j,out);
     jw_obj_begin(&j);
+    jw_key(&j,"sysmon_tag"); jw_int(&j,sysmon_tag(e->cat,e->op?e->op:""));
     jw_key(&j,"seq"); jw_int(&j,e->seq);
     jw_key(&j,"ts");  sb_printf(out,"%lld.%03lld",
         (long long)(e->ts_us/1000000),(long long)((e->ts_us%1000000)/1000));
