@@ -167,7 +167,7 @@ static DWORD WINAPI client_thread(LPVOID arg){
         snprintf(resp,sizeof resp,"HTTP/1.1 101 Switching Protocols\r\n"
             "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n",acc);
         send_all(s,resp,strlen(resp));
-        /* send snapshot then stream? pump for close/ping only (events pushed by main) */
+        ws_register(s);   /* live client: broadcast target */
         for(;;){
             unsigned char op; char *pay; size_t plen;
             if(ws_read_frame(s,&op,&pay,&plen)<0) break;
