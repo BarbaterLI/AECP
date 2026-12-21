@@ -1,5 +1,6 @@
 /* pe_static.c — imports/exports/TLS/debug/Rich/overlay/resources parsing */
 #include "pe.h"
+#include "../fuzzy/tlsh.h"
 #include <stdarg.h>
 #include <string.h>
 #include <stdlib.h>
@@ -288,6 +289,12 @@ void pe_parse_all(pe_obj *p){
         }
     }
     p->file_entropy=esz?esum/esz:entropy_buf(p->data,p->size);
+    {
+        tlsh_t th;
+        if(tlsh_compute(p->data,p->size,&th))
+            tlsh_hex(&th,p->tlsh_hash,sizeof p->tlsh_hash);
+        else p->tlsh_hash[0]=0;
+    }
     pe_parse_strings(p);
     pe_parse_dotnet(p);
     pe_parse_packer(p);

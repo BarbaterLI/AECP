@@ -22,7 +22,7 @@ typedef struct {
 /* compute over data; returns false if too short */
 bool tlsh_compute(const uint8_t *data, size_t len, tlsh_t *out);
 
-/* hex string form (T1 + 70 hex = 72 chars incl NUL) into buf (72+) */
+/* hex string form: <=155 chars incl NUL; buf >= 156 */
 void tlsh_hex(const tlsh_t *t, char *buf, size_t bufsize);
 
 /* distance between two tlsh (0-~500); -1 if incomparable */

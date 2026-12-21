@@ -79,6 +79,7 @@ typedef struct {
     char **pinvokes; size_t npinvoke;
     pe_string *strings; size_t nstr;
     double file_entropy;
+    char tlsh_hash[160];         /* v1.2: fuzzy hash (empty if too short) */
     /* packer evidence */
     char *packer_names[8]; int packer_nnames, packer_score;
 } pe_obj;

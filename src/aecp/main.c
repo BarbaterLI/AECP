@@ -46,6 +46,11 @@ static int do_check(const char *path, const char *json_out, const char *html_out
         sb_free(&h);
     }
     fprintf(stderr,"risk score: %d/100\n",report_risk_score(&rc));
+    {
+        extern int aecp_hist_append(const char*,const char*,const char*,const char*,const char*,int,const char*);
+        aecp_hist_append(path,p->sha256,p->md5,p->imphash,p->tlsh_hash,
+            report_risk_score(&rc),"");
+    }
     /* v1.1 human summary: defense + timestamps + rich tools */
     {
         pe_defense_t df; pe_defense(p,&df);
@@ -139,6 +144,10 @@ int main(int argc, char **argv){
         else fwrite(all.s,1,all.len,stdout);
         sb_free(&all);
         return 0;
+    }
+    if(!strcmp(cmd,"history")){
+        extern int aecp_do_history(int argc, char **argv);
+        return aecp_do_history(argc-1,argv+1);
     }
     if(!strcmp(cmd,"cluster")){
         extern int aecp_do_cluster(int argc, char **argv);

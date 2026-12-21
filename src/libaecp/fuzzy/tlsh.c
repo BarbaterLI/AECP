@@ -117,7 +117,7 @@ bool tlsh_compute(const uint8_t *data, size_t len, tlsh_t *t){
 }
 
 void tlsh_hex(const tlsh_t *t, char *buf, size_t bufsize){
-    if(bufsize<72){ if(bufsize) buf[0]=0; return; }
+    if(bufsize<156){ if(bufsize) buf[0]=0; return; }
     buf[0]='T'; buf[1]='1';
     const char *hex="0123456789abcdef";
     int o=2;
@@ -129,10 +129,8 @@ void tlsh_hex(const tlsh_t *t, char *buf, size_t bufsize){
     buf[o++]=hex[t->len_l>>4]; buf[o++]=hex[t->len_l&0xF];
     buf[o++]=hex[t->q_ratio[0]>>4]; buf[o++]=hex[t->q_ratio[0]&0xF];
     buf[o++]=hex[t->q_ratio[1]>>4]; buf[o++]=hex[t->q_ratio[1]&0xF];
-    for(int i=0;i<128;i++){
-        buf[o++]=hex[t->buckets[i]>>1];
-        buf[o++]=hex[t->buckets[i]&0x1];
-    }
+    for(int i=0;i<128;i++) buf[o++]=hex[t->buckets[i]&0xF];
+
     /* chosen-index fold: 128 indices x16bit -> 128 hex chars would overflow 72;
      * fold into 8 bytes via XOR-accumulate (structure digest) appended as 16 hex */
     uint64_t fh=0;

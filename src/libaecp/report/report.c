@@ -1,6 +1,5 @@
 /* report.c — JSON report assembly (schema aecp-report/1) */
 #include "report.h"
-#include "../fuzzy/tlsh.h"
 #include "../rules/rules.h"
 #include <string.h>
 #include <stdlib.h>
@@ -57,14 +56,7 @@ void report_json(const report_ctx *rc, sbuf *out){
     jw_key(&j,"md5"); jw_str(&j,p->md5);
     jw_key(&j,"sha256"); jw_str(&j,p->sha256);
     jw_key(&j,"imphash"); jw_str(&j,p->imphash);
-    {
-        tlsh_t th;
-        if(tlsh_compute(p->data,p->size,&th)){
-            char hb[128];
-            tlsh_hex(&th,hb,sizeof hb);
-            jw_key(&j,"tlsh"); jw_str(&j,hb);
-        }
-    }
+    if(p->tlsh_hash[0]){ jw_key(&j,"tlsh"); jw_str(&j,p->tlsh_hash); }
     jw_obj_end(&j);
     /* pe (authoritative) */
     jw_key(&j,"pe"); jw_obj_begin(&j);
