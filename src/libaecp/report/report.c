@@ -47,8 +47,7 @@ int report_risk_score(const report_ctx *rc){
 void report_json(const report_ctx *rc, sbuf *out){
     const pe_obj *p=rc->pe;
     jw j; jw_init(&j,out);
-    jw_obj_begin(&j);
-    jw_key(&j,"schema"); jw_str(&j,"aecp-report/1");
+    jw_obj_begin(&j);    jw_key(&j,"schema"); jw_str(&j,"aecp-report/1");
     /* file */
     jw_key(&j,"file"); jw_obj_begin(&j);
     jw_key(&j,"path"); jw_str(&j,p->path);
@@ -57,10 +56,8 @@ void report_json(const report_ctx *rc, sbuf *out){
     jw_key(&j,"sha256"); jw_str(&j,p->sha256);
     jw_key(&j,"imphash"); jw_str(&j,p->imphash);
     if(p->tlsh_hash[0]){ jw_key(&j,"tlsh"); jw_str(&j,p->tlsh_hash); }
-    jw_obj_end(&j);
-    /* pe (authoritative) */
-    jw_key(&j,"pe"); jw_obj_begin(&j);
-    jw_key(&j,"machine"); jw_str(&j,pe_machine_name(p->machine));
+    jw_obj_end(&j);    /* pe (authoritative) */
+    jw_key(&j,"pe"); jw_obj_begin(&j);    jw_key(&j,"machine"); jw_str(&j,pe_machine_name(p->machine));
     jw_key(&j,"bitness"); jw_str(&j,p->plus?"64":"32");
     jw_key(&j,"subsystem"); jw_str(&j,pe_subsys_name(p->subsys));
     jw_key(&j,"timestamp"); jw_int(&j,p->timestamp);
@@ -77,8 +74,7 @@ void report_json(const report_ctx *rc, sbuf *out){
         jw_key(&j,"pinvokes"); jw_arr_begin(&j);
         for(size_t i=0;i<p->npinvoke;i++) jw_str(&j,p->pinvokes[i]);
         jw_arr_end(&j);
-    }
-    jw_key(&j,"sections"); jw_arr_begin(&j);
+    }    jw_key(&j,"sections"); jw_arr_begin(&j);
     for(int i=0;i<p->nsec;i++){
         const pe_section *s=&p->secs[i];
         jw_obj_begin(&j);
@@ -92,8 +88,7 @@ void report_json(const report_ctx *rc, sbuf *out){
         jw_obj_end(&j);
     }
     jw_arr_end(&j);
-    /* imports nested in pe (authoritative source) */
-    jw_key(&j,"imports"); jw_arr_begin(&j);
+    /* imports nested in pe (authoritative source) */    jw_key(&j,"imports"); jw_arr_begin(&j);
     for(size_t i=0;i<p->nimp;i++){
         jw_obj_begin(&j);
         jw_key(&j,"dll"); jw_str(&j,p->imports[i].dll);
@@ -137,8 +132,7 @@ void report_json(const report_ctx *rc, sbuf *out){
         if(p->overlay_size){
             char h[65]; sha256_hex(p->data,p->size-(size_t)p->overlay_size,h);
             jw_key(&j,"no_overlay_sha256"); jw_str(&j,h);
-        }
-        jw_key(&j,"sections"); jw_arr_begin(&j);
+        }    jw_key(&j,"sections"); jw_arr_begin(&j);
         for(int i=0;i<p->nsec;i++){
             const pe_section *sc=&p->secs[i];
             if(sc->raddr>=p->size||!sc->rsize) continue;
@@ -189,8 +183,7 @@ void report_json(const report_ctx *rc, sbuf *out){
     for(int i=0;i<p->packer_score&&i<8;i++) if(p->packer_names[i]) jw_str(&j,p->packer_names[i]);
     jw_arr_end(&j);
     jw_key(&j,"score"); jw_int(&j,p->packer_score);
-    jw_obj_end(&j);
-    jw_key(&j,"strings"); jw_arr_begin(&j);
+    jw_obj_end(&j);    jw_key(&j,"strings"); jw_arr_begin(&j);
     size_t lim=p->nstr<400?p->nstr:400;
     for(size_t i=0;i<lim;i++){
         const pe_string *s=&p->strings[i];
@@ -204,8 +197,7 @@ void report_json(const report_ctx *rc, sbuf *out){
         jw_obj_end(&j);
     }
     jw_arr_end(&j);
-    jw_obj_end(&j); /* end pe */
-    /* dlls (dependency inference) */
+    jw_obj_end(&j); /* end pe */    /* dlls (dependency inference) */
     if(rc->dg){
         jw_key(&j,"dlls"); jw_arr_begin(&j);
         for(size_t i=0;i<rc->dg->n;i++){
@@ -221,8 +213,7 @@ void report_json(const report_ctx *rc, sbuf *out){
             jw_obj_end(&j);
         }
         jw_arr_end(&j);
-    }
-    /* signature (windows live data) */
+    }    /* signature (windows live data) */
     jw_key(&j,"signature"); jw_obj_begin(&j);
     jw_key(&j,"state");
     switch(rc->sig.sig_state){
@@ -235,8 +226,7 @@ void report_json(const report_ctx *rc, sbuf *out){
     jw_key(&j,"signer"); jw_str(&j,rc->sig.signer);
     jw_key(&j,"timestamp"); jw_str(&j,rc->sig.ts);
     jw_obj_end(&j);
-    /* indicators */
-    jw_key(&j,"indicators"); jw_arr_begin(&j);
+    /* indicators */    jw_key(&j,"indicators"); jw_arr_begin(&j);
     pe_indicators(p,emit_ind,&j);
     jw_arr_end(&j);
     /* rules */

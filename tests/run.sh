@@ -214,5 +214,15 @@ gcc -O2 -Isrc "$BUILD/st.c" "$LINUX/util/evq.o" "$LINUX/util/util.o" "$LINUX/uti
 "$BUILD/st" | grep -q SYSMON_OK
 t $? "v1.1: sysmon tag mapping"
 
+# 13. v1.2: tlsh + cluster + history
+gcc -O2 -Isrc tests/tlsh_test.c "$LINUX/fuzzy/tlsh.o" -o "$BUILD/tlsh_t" -lm
+"$BUILD/tlsh_t" | grep -q TLSH_OK
+t $? "v1.2: tlsh near/far discrimination"
+"$AECP" cluster "$S/plain.exe" "$S/upxlike.exe" 2>/dev/null | grep -q "2 families"
+t $? "v1.2: cluster separates packed sample"
+"$AECP" check "$S/plain.exe" >/dev/null 2>&1
+grep -q '"tlsh"' history.jsonl
+t $? "v1.2: history.jsonl has tlsh"
+
 echo "=== tests: $PASS pass / $FAIL fail ==="
 exit $FAIL
