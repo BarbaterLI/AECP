@@ -148,7 +148,11 @@ int main(int argc, char **argv){
     extern int aecp_monitor_main(int argc, char **argv);
     extern int aecp_serve_main(int argc, char **argv);
     if(!strcmp(cmd,"monitor")||!strcmp(cmd,"watch")) return aecp_monitor_main(argc-2,argv+2);
-    if(!strcmp(cmd,"attach"))  return aecp_monitor_main(argc-2,argv+2);
+    if(!strcmp(cmd,"attach")){
+        if(argc<3){ fprintf(stderr,"usage: aecp attach <pid> [--web]\n"); return 1; }
+        char *a[3]; a[0]=(char*)"attach"; a[1]=argv[2]; a[2]=NULL;
+        return aecp_monitor_main(2,a);
+    }
     if(!strcmp(cmd,"serve"))   return aecp_serve_main(argc-2,argv+2);
     #else
     if(!strcmp(cmd,"monitor")||!strcmp(cmd,"attach")||!strcmp(cmd,"serve")){
