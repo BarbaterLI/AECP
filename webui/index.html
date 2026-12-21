@@ -45,7 +45,7 @@ h3{margin:14px 0 4px;font-size:13px;color:var(--dim)}
 </style></head><body>
 <header><b>AECP</b><span style="color:var(--dim)">程序行为分析器 · 静态体检 + 动态时间线</span>
 <span style="flex:1"></span><button class=ghost id=pause>暂停</button></header>
-<div id=tabs><div class="tab on" data-t=overview>概览</div><div class="tab" data-t=summary>聚合</div><div class=tab" data-t=timeline>时间线</div>
+<div id=tabs><div class="tab on" data-t=overview>概览</div><div class="tab" data-t=summary>聚合</div><div class="tab" data-t=ptree>进程树</div><div class=tab" data-t=timeline>时间线</div>
 <div class=tab data-t=deps>依赖</div><div class=tab data-t=strings>字符串</div>
 <div class=tab data-t=report>报告</div></div>
 <div id=banner></div>
@@ -62,6 +62,7 @@ h3{margin:14px 0 4px;font-size:13px;color:var(--dim)}
 <span id=count style="color:var(--dim);align-self:center">0 事件</span>
 </div><div id=tl><div id=tlinner></div></div></div>
 <div id=summary class=view style="display:none"></div>
+<div id=ptree class=view style="display:none"></div>
 <div id=deps class=view style="display:none"></div>
 <div id=strings class=view style="display:none"></div>
 <div id=report class=view style="display:none"></div>
@@ -78,6 +79,7 @@ document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
   document.querySelectorAll(".view").forEach(v=>v.style.display=v.id===t.dataset.t?"":"none");
   if(t.dataset.t==="timeline") renderTL();
   if(t.dataset.t==="summary") renderSummary();
+  if(t.dataset.t==="ptree") renderPTree();
 });
 /* ---------- fetch snapshot ---------- */
 fetch("/api/report").then(r=>r.json()).then(d=>{SIG=d;renderOverview(d);renderDeps(d);renderStrings(d);})
@@ -114,6 +116,35 @@ function renderOverview(d){
   $("#overview").innerHTML=h;
 }
 /* ---------- deps ---------- */
+function renderPTree(){
+  /* build pid->parent from EC_PROC create events (detail.ppid) */
+  const parent={}; const names={}; const counts={};
+  EVENTS.forEach(e=>{
+    if(e.cat!=="process")return;
+    counts[e.pid]=(counts[e.pid]||0)+1;
+    if(e.op==="create"&&e.detail&&e.detail.ppid!=null){
+      parent[e.pid]=e.detail.ppid;
+      if(e.detail.name)names[e.pid]=e.detail.name;
+    }
+    if(e.path)names[e.pid]=names[e.pid]||e.path;
+  });
+  const roots=new Set();
+  Object.keys(counts).forEach(pid=>{ const p=parent[pid]; roots.add(p==null?pid:p); });
+  let html="<div class=card><h3>进程树 / Process Tree（事件计数）</h3><pre style='font:12px ui-monospace'>";
+  const lines=[];
+  const kids={};
+  Object.keys(counts).forEach(pid=>{ const p=parent[pid]??-1; (kids[p]=kids[p]||[]).push(pid); });
+  function walk(pid,depth){
+    const nm=names[pid]||""; const cnt=counts[pid]||0;
+    lines.push("  ".repeat(depth)+(depth?"└─ ":"")+`pid ${pid} ${nm}  [${cnt} events]`);
+    (kids[pid]||[]).forEach(k=>walk(k,depth+1));
+  }
+  (kids[-1]||[]).forEach(r=>walk(r,0));
+  if(!lines.length) lines.push("(no process events yet — awaiting target)");
+  html+=lines.join("\n")+"</pre>";
+  html+="<div style='color:var(--dim);font-size:12px'>父进程来自 ETW ProcessStart 事件的 ParentProcessID 字段</div></div>";
+  $("#ptree").innerHTML=html;
+}
 function renderSummary(){
   /* Procmon-style GROUP BY over EVENTS */
   const byProc={},byCat={},byPath={},byRemote={};
@@ -218,6 +249,7 @@ function wsConnect(){
       EVENTS.push(e);
       if(EVENTS.length>200000)EVENTS.shift();
       if($("#timeline").style.display!=="none"&&VS.length){VS.push(e);layoutTL();}
+      if($("#ptree").style.display!=="none") renderPTree();
       else if(VS===EVENTS){layoutTL();}
     }catch(_){}
   };

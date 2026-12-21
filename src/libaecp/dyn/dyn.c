@@ -103,7 +103,18 @@ static void WINAPI etw_cb(PEVENT_RECORD rec){
     uint32_t tid=rec->EventHeader.ThreadId;
     if(IsEqualGUID(g,&KW_PROCESS_PROVIDER)){
         switch(rec->EventHeader.EventDescriptor.Id){
-        case 1: dyn_push_ev(m,EC_PROC,"create","",pid,tid,NULL,false); break;
+        case 1: {
+            /* event 1 payload: ProcessID(4) CreateTime(8) ParentPID(4) Session(4) ImageName */
+            uint32_t parent=0; char det[32]={0};
+            if(rec->UserDataLength>=16){
+                unsigned char *d=(unsigned char*)rec->UserData;
+                uint32_t pid2=*(uint32_t*)(d+0);
+                parent=*(uint32_t*)(d+12);
+                if(pid2==pid||pid2){ pid=pid2; }
+                snprintf(det,sizeof det,"{\"ppid\":%u}",parent);
+            }
+            dyn_push_ev(m,EC_PROC,"create","",pid,tid,det[0]?det:NULL,false);
+            break; }
         case 2: dyn_push_ev(m,EC_PROC,"exit","",pid,tid,NULL,false); break;
         case 5: case 6: {
             wchar_t im[1024];

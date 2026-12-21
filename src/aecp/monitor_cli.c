@@ -3,14 +3,19 @@
 #include <windows.h>
 #include "../libaecp/dyn/dyn.h"
 #include "../libaecp/dyn/dyn_internal.h"
+#include "../libaecp/util/bdna.h"
+#include "../libaecp/web/web.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 int aecp_monitor_main(int argc, char **argv){
-    if(argc<1){ fprintf(stderr,"usage: aecp monitor <file> [args...] / attach <pid>\n"); return 1; }
+    if(argc<1){ fprintf(stderr,"usage: aecp monitor <file> [args...] [--web] / attach <pid> [--web]\n"); return 1; }
     const char *what=argv[0];
+    bool web=false;
+    for(int i=1;i<argc;i++) if(!strcmp(argv[i],"--web")){ web=true; argv[i]=(char*)""; }
     mon_session *m=mon_open();
+    bdna_cap *dna=bdna_cap_new();
     fprintf(stderr,"⚠ AECP 是分析器不是沙箱：伴随运行 = 真实执行（真实文件/注册表/网络副作用）。\n"
         "⚠ 未知样本请在隔离环境运行。\n");
     if(!strcmp(what,"attach")){
@@ -24,6 +29,15 @@ int aecp_monitor_main(int argc, char **argv){
         int32_t pid=mon_launch(m,&o);
         if(pid<0){ fprintf(stderr,"launch failed\n"); mon_close(m); return 2; }
         fprintf(stderr,"target pid=%d (etw=%s baseline=on)\n",pid,m->etw_on?"on, admin":"off -> degraded");
+    }
+    if(web){
+        /* static check first so Overview tab has data */
+        sbuf cmd; sb_init(&cmd);
+        extern int aecp_do_check_to(const char *path);
+        sb_printf(&cmd,"\"%s\"",what);
+        aecp_do_check_to(what);
+        web_start_bg(17731,"report.json","report.html");
+        sb_free(&cmd);
     }
     /* stream NDJSON to stdout + .aecp dump */
     char dumppath[256]; snprintf(dumppath,sizeof dumppath,"session-%u.aecp",m->target_pid);
@@ -41,6 +55,8 @@ int aecp_monitor_main(int argc, char **argv){
             ev_to_json(e,&line);
             fwrite(line.s,1,line.len,stdout); putchar('\n');
             if(df){ fwrite(line.s,1,line.len,df); fputc('\n',df); }
+            if(web) web_ws_broadcast(line.s,line.len);
+            bdna_cap_feed(dna,e->cat,e->op);
             sb_free(&line);
             free(e->op); free(e->path); free(e->detail);
         }
@@ -48,11 +64,21 @@ int aecp_monitor_main(int argc, char **argv){
         uint32_t ec;
         if(mon_done(m,&ec)){
             fprintf(stderr,"target exited, code=%u\n",ec);
+            bdna_t dnaA,dnaB_unused; double jac_unused;
+            bdna_cap_cmp(dna,dna,&dnaA,&dnaB_unused,&jac_unused);
+            sbuf dj; sb_init(&dj);
+            bdna_json(&dnaA,&dj);
+            fprintf(stderr,"behavior-DNA: %.*s\n",(int)dj.len,dj.s);
+            if(df){ fputs("\"dna\":",df); fwrite(dj.s,1,dj.len,df); fputs("\n",df); }
+            if(web){ sbuf b; sb_init(&b); sb_puts(&b,"{\"dna\":"); sb_putn(&b,dj.s,dj.len);
+                sb_puts(&b,"}"); web_ws_broadcast(b.s,b.len); sb_free(&b); }
+            sb_free(&dj);
             fprintf(stderr,"dump: %s\n",dumppath);
             break;
         }
     }
     if(df) fclose(df);
+    bdna_cap_free(dna);
     mon_close(m);
     return 0;
 }

@@ -16,7 +16,7 @@ static void usage(void){
 "  check <file> [--json out.json] [--html out.html] [--full-strings]\n"
 "  depend <file> [--dot]\n"
 "  batch <file...> [--jsonl out.jsonl]\n"
-"  monitor <file> [args...] [--etw|--no-etw]   (Windows only)\n"
+"  monitor|watch <file> [args...] [--web]     (Windows; --web = live WebUI)\n"
 "  attach <pid>                                (Windows only)\n"
 "  serve [--port 17731]                        (Windows only; WebUI)\n"
 "  version\n"
@@ -24,6 +24,7 @@ static void usage(void){
     AECP_VERSION);
 }
 
+static int do_check(const char *path, const char *json_out, const char *html_out, bool redact); /* fwd */
 static int do_check(const char *path, const char *json_out, const char *html_out, bool redact){
     pe_obj *p=pe_load(path);
     if(!p){ fprintf(stderr,"cannot read %s\n",path); return 2; }
@@ -69,6 +70,9 @@ static int do_check(const char *path, const char *json_out, const char *html_out
     return 0;
 }
 
+int aecp_do_check_to(const char *path){
+    return do_check(path,"report.json","report.html",true);
+}
 static int do_depend(const char *path, bool dot){
     pe_obj *p=pe_load(path);
     if(!p||!p->secs){ fprintf(stderr,"not a PE: %s\n",path); pe_free(p); return 2; }
@@ -135,10 +139,15 @@ int main(int argc, char **argv){
         sb_free(&all);
         return 0;
     }
+    if(!strcmp(cmd,"diff")){
+        if(argc<4){ fprintf(stderr,"usage: aecp diff <dump1.aecp> <dump2.aecp>\n"); return 1; }
+        extern int aecp_do_diff(const char *a,const char *b);
+        return aecp_do_diff(argv[2],argv[3]);
+    }
     #ifdef _WIN32
     extern int aecp_monitor_main(int argc, char **argv);
     extern int aecp_serve_main(int argc, char **argv);
-    if(!strcmp(cmd,"monitor")) return aecp_monitor_main(argc-2,argv+2);
+    if(!strcmp(cmd,"monitor")||!strcmp(cmd,"watch")) return aecp_monitor_main(argc-2,argv+2);
     if(!strcmp(cmd,"attach"))  return aecp_monitor_main(argc-2,argv+2);
     if(!strcmp(cmd,"serve"))   return aecp_serve_main(argc-2,argv+2);
     #else

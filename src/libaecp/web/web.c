@@ -19,7 +19,48 @@ struct web_server {
     uint16_t port;
     char token[33];
     const char *report_json_path, *html_report_path;
+    /* live WS client registry for broadcast (v1.1) */
+    SOCKET cli[32];
+    bool   cli_live[32];
+    CRITICAL_SECTION lock;
+    bool running;
+    HANDLE thread;
 };
+typedef struct web_server web_server;
+static web_server *g_web;
+
+/* register/unregister + broadcast */
+static void ws_register(SOCKET s){
+    EnterCriticalSection(&g_web->lock);
+    for(int i=0;i<32;i++) if(!g_web->cli_live[i]){ g_web->cli[i]=s; g_web->cli_live[i]=true; break; }
+    LeaveCriticalSection(&g_web->lock);
+}
+static void ws_unregister(SOCKET s){
+    EnterCriticalSection(&g_web->lock);
+    for(int i=0;i<32;i++) if(g_web->cli_live[i]&&g_web->cli[i]==s){ g_web->cli_live[i]=false; break; }
+    LeaveCriticalSection(&g_web->lock);
+}
+bool web_ws_broadcast(const char *json, size_t n){
+    if(!g_web) return false;
+    bool any=false;
+    unsigned char hdr[10]; size_t hlen=0;
+    hdr[0]=0x81; /* text frame */
+    if(n<126){ hdr[1]=(unsigned char)n; hlen=2; }
+    else if(n<65536){ hdr[1]=126; hdr[2]=(unsigned char)(n>>8); hdr[3]=(unsigned char)(n&0xFF); hlen=4; }
+    else { hdr[1]=127; for(int i=0;i<8;i++) hdr[9-i]=(unsigned char)(n>>(8*i)); hlen=10; }
+    EnterCriticalSection(&g_web->lock);
+    for(int i=0;i<32;i++){
+        if(!g_web->cli_live[i]) continue;
+        SOCKET s=g_web->cli[i];
+        if(send(s,(char*)hdr,(int)hlen,0)<0||send(s,json,(int)n,0)<0){
+            g_web->cli_live[i]=false; /* dead client */
+        } else any=true;
+    }
+    LeaveCriticalSection(&g_web->lock);
+    return any;
+}
+/* start server on background thread; returns 0 on ok */
+int web_start_bg(uint16_t port, const char *rj, const char *hr);
 
 /* ---- websocket helpers (RFC6455) ---- */
 static bool ws_send(SOCKET s,const char *data,size_t n,int opcode){
@@ -134,6 +175,7 @@ static DWORD WINAPI client_thread(LPVOID arg){
             if(op==9){ free(pay); ws_send(s,"",0,0xA); continue; }
             free(pay);
         }
+        ws_unregister(s);
         closesocket(s);
         return 0;
     }
@@ -154,6 +196,18 @@ static DWORD WINAPI client_thread(LPVOID arg){
     return 0;
 }
 
+static DWORD WINAPI web_server_thread(LPVOID arg){
+    web_server *w=arg;
+    for(;;){
+        SOCKET cs=accept(w->srv,NULL,NULL);
+        if(cs==INVALID_SOCKET) continue;
+        struct { web_server *w; SOCKET s; } *ca=malloc(sizeof*ca);
+        ca->w=w; ca->s=cs;
+        HANDLE t=CreateThread(NULL,0,client_thread,ca,0,NULL);
+        if(t) CloseHandle(t);
+    }
+    return 0;
+}
 int web_run(const char *report_json_path,const char *html_report_path,uint16_t port){
     WSADATA wd;
     if(WSAStartup(MAKEWORD(2,2),&wd)!=0) return -1;
@@ -175,12 +229,26 @@ int web_run(const char *report_json_path,const char *html_report_path,uint16_t p
     listen(w->srv,BACKLOG);
     printf("AECP WebUI: http://127.0.0.1:%u/%s\n",w->port,w->token);
     printf("(Do not share the link containing the token — do not share the link containing the token)\n");
-    for(;;){
-        SOCKET cs=accept(w->srv,NULL,NULL);
-        if(cs==INVALID_SOCKET) continue;
-        struct { struct web_server *w; SOCKET s; } *ca=malloc(sizeof*ca);
-        ca->w=w; ca->s=cs;
-        HANDLE t=CreateThread(NULL,0,client_thread,ca,0,NULL);
-        if(t) CloseHandle(t);
-    }
+    web_server_thread(w);
+    return 0;
+}
+int web_start_bg(uint16_t port, const char *rj, const char *hr){
+    WSADATA wd;
+    if(WSAStartup(MAKEWORD(2,2),&wd)!=0) return -1;
+    g_web=calloc(1,sizeof*g_web);
+    g_web->port=port?port:DEFAULT_PORT;
+    g_web->report_json_path=rj;
+    g_web->html_report_path=hr;
+    InitializeCriticalSection(&g_web->lock);
+    srand((unsigned)GetTickCount()^GetCurrentProcessId());
+    gen_token(g_web->token);
+    g_web->srv=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
+    struct sockaddr_in sa={0};
+    sa.sin_family=AF_INET; sa.sin_port=htons(g_web->port);
+    sa.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+    if(bind(g_web->srv,(struct sockaddr*)&sa,sizeof sa)!=0) return -1;
+    listen(g_web->srv,BACKLOG);
+    printf("AECP WebUI live: http://127.0.0.1:%u/%s\n",g_web->port,g_web->token);
+    g_web->thread=CreateThread(NULL,0,web_server_thread,g_web,0,NULL);
+    return 0;
 }
