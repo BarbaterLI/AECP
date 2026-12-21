@@ -16,6 +16,7 @@ static void usage(void){
 "  check <file> [--json out.json] [--html out.html] [--full-strings]\n"
 "  depend <file> [--dot]\n"
 "  batch <file...> [--jsonl out.jsonl]\n"
+  "  cluster <file...>                        (family grouping: TLSH+imphash+imports)\n"
 "  monitor|watch <file> [args...] [--web]     (Windows; --web = live WebUI)\n"
 "  attach <pid>                                (Windows only)\n"
 "  serve [--port 17731]                        (Windows only; WebUI)\n"
@@ -138,6 +139,10 @@ int main(int argc, char **argv){
         else fwrite(all.s,1,all.len,stdout);
         sb_free(&all);
         return 0;
+    }
+    if(!strcmp(cmd,"cluster")){
+        extern int aecp_do_cluster(int argc, char **argv);
+        return aecp_do_cluster(argc-1,argv+1);
     }
     if(!strcmp(cmd,"diff")){
         if(argc<4){ fprintf(stderr,"usage: aecp diff <dump1.aecp> <dump2.aecp>\n"); return 1; }
