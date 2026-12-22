@@ -8,6 +8,9 @@ formats were informed by study of these projects (no code copied):
 
 - Microsoft Detours (MIT) — import-table replacement mechanism (reference only)
 - MinHook (BSD-2-Clause) — planned v1.x vendoring target (not yet vendored)
+- Capstone Engine 5.0.9 (BSD-3-Clause) — VENDORED: prebuilt static lib (x86/x64
+  arch only) + public headers at third_party/capstone/; license text in
+  third_party/capstone/LICENSE.md
 - Detect It Easy (MIT) — packer heuristics thresholds (entropy > 7.4)
 - capa (Apache-2.0) / YARA (BSD-3) — rule semantics inspiration
 

@@ -1,5 +1,6 @@
 /* report.c — JSON report assembly (schema aecp-report/1) */
 #include "report.h"
+#include "../pe/disasm.h"
 #include "../rules/rules.h"
 #include <string.h>
 #include <stdlib.h>
@@ -210,6 +211,33 @@ void report_json(const report_ctx *rc, sbuf *out){
         jw_obj_end(&j);
     }
     jw_arr_end(&j);
+    /* v1.3: entry disassembly + call targets + stack-string pattern */
+    {
+        dis_result *dr=pe_disasm_entry(p,24);
+        if(dr){
+            jw_key(&j,"entry_disasm"); jw_arr_begin(&j);
+            for(size_t i=0;i<dr->n&&i<16;i++){
+                jw_obj_begin(&j);
+                jw_key(&j,"addr"); jw_int(&j,(long long)dr->insns[i].addr);
+                jw_key(&j,"text"); jw_str(&j,dr->insns[i].text);
+                jw_obj_end(&j);
+            }
+            jw_arr_end(&j);
+            if(dr->n_call_targets){
+                jw_key(&j,"entry_calls"); jw_arr_begin(&j);
+                for(size_t i=0;i<dr->n_call_targets&&i<16;i++) jw_str(&j,dr->call_targets[i]);
+                jw_arr_end(&j);
+            }
+            if(dr->stack_strings||dr->api_hashing){
+                jw_key(&j,"disasm_flags"); jw_obj_begin(&j);
+                jw_key(&j,"stack_string_writes"); jw_int(&j,(long long)dr->stack_strings);
+                jw_key(&j,"api_hashing_pattern"); jw_bool(&j,dr->api_hashing);
+                jw_obj_end(&j);
+            }
+            dis_result_free(dr);
+        }
+    }
+
     jw_obj_end(&j); /* end pe */    /* dlls (dependency inference) */
     if(rc->dg){
         jw_key(&j,"dlls"); jw_arr_begin(&j);

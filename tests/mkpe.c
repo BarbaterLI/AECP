@@ -41,6 +41,14 @@ int main(int argc, char **argv){
     w32(SH+48,0x400); w32(SH+52,0x2000); w32(SH+56,0x400); w32(SH+60,0x600);
     w32(SH+76,0xC0000040);
     unsigned fileend=0xA00;
+    /* entry code (x64): classic stack-string demo */
+    b[0x400]=0x48; b[0x401]=0x31; b[0x402]=0xc0;                 /* xor rax,rax */
+    b[0x403]=0x50;                                                  /* push rax */
+    b[0x404]=0x48; b[0x405]=0xbb;                                   /* movabs rbx, imm64 */
+    const char *sc="//bin/sh";
+    for(int k=0;k<8;k++) b[0x406+k]=(unsigned char)sc[k];
+    b[0x40E]=0x53;                                                  /* push rbx */
+    b[0x40F]=0xff; b[0x410]=0x15; b[0x411]=0x32; b[0x412]=0x01;   /* call [rip+0x132] */
     /* ---- imports (dir1): 3 descriptors + terminator ---- */
     w32(0x600,0x20C0); w32(0x600+12,0x2060); w32(0x600+16,0x20C0);
     w32(0x614,0x20F8); w32(0x614+12,0x2080); w32(0x614+16,0x20F8);

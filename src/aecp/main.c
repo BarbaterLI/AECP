@@ -5,6 +5,7 @@
 #include "../libaecp/depend/depend.h"
 #include "../libaecp/rules/rules.h"
 #include "../libaecp/report/report.h"
+#include "../libaecp/pe/disasm.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +49,23 @@ static int do_check(const char *path, const char *json_out, const char *html_out
         sb_free(&h);
     }
     fprintf(stderr,"risk score: %d/100\n",report_risk_score(&rc));
+    /* v1.3: entry disassembly summary */
+    {
+        dis_result *dr=pe_disasm_entry(p,24);
+        if(dr){
+            fprintf(stderr,"entry disasm (%zu insns):\n",dr->n);
+            for(size_t i=0;i<dr->n&&i<12;i++)
+                fprintf(stderr,"  %016llx  %s\n",(unsigned long long)dr->insns[i].addr,dr->insns[i].text);
+            if(dr->n_call_targets){
+                fprintf(stderr,"  calls:");
+                for(size_t i=0;i<dr->n_call_targets&&i<8;i++)
+                    fprintf(stderr," %s",dr->call_targets[i]);
+                fprintf(stderr,"\n");
+            }
+            if(dr->stack_strings) fprintf(stderr,"  stack-string pattern: %zu write(s)\n",dr->stack_strings);
+            dis_result_free(dr);
+        }
+    }
     {
         extern int aecp_hist_append(const char*,const char*,const char*,const char*,const char*,int,const char*);
         aecp_hist_append(path,p->sha256,p->md5,p->imphash,p->tlsh_hash,

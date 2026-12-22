@@ -1,5 +1,6 @@
 /* indicators.c — imphash + static indicator engine (AECP-<域>-<序号>) */
 #include "pe.h"
+#include "disasm.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -129,6 +130,17 @@ int pe_indicators(const pe_obj *p, void (*emit)(const char *id,int sev,
         if(pe_rich_crosscheck(p,&rc)){
             if(rc.dup_prodid)        ADD("AECP-RICH-001",1,"Rich 重复 prodid(手工拼头痕迹)","duplicate Rich prodid");
             if(rc.rich_import_mismatch) ADD("AECP-RICH-002",2,"有导入但 Rich 计数为零(头被改写)","imports present but zero Rich counts");
+        }
+    }
+    /* v1.3: disasm-based indicators */
+    {
+        dis_result *dr=pe_disasm_entry(p,24);
+        if(dr){
+            if(dr->stack_strings)
+                ADD("AECP-DIS-001",3,"入口区栈字符串构造(混淆器/注入器特征)","stack-string construction at entry");
+            if(dr->api_hashing)
+                ADD("AECP-DIS-002",2,"入口区 API 哈希解析循环(动态 API 调用)","API-hashing resolution loop at entry");
+            dis_result_free(dr);
         }
     }
     /* defense posture positive info items */

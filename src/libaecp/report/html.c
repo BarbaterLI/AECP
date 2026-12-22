@@ -1,5 +1,6 @@
 /* html.c — self-contained HTML report (inline CSS, no external refs; AUD-01 footer) */
 #include "report.h"
+#include "../pe/disasm.h"
 #include "../rules/rules.h"
 #include <string.h>
 #include <stdlib.h>
@@ -144,6 +145,29 @@ void report_html(const report_ctx *rc, sbuf *out){
             for(size_t i=0;i<p->npinvoke;i++){ if(i) sb_puts(out,", "); esc_html(out,p->pinvokes[i]); }
             sb_puts(out,"</div>"); }
         sb_puts(out,"</div>");
+    }
+    /* v1.3: entry disassembly */
+    {
+        dis_result *dr=pe_disasm_entry(p,24);
+        if(dr&&dr->n){
+            h2(out,"入口反汇编 / Entry disassembly");
+            sb_puts(out,"<div class=card><table><tr><th>addr</th><th>instruction</th></tr>");
+            for(size_t i=0;i<dr->n&&i<16;i++)
+                sb_printf(out,"<tr><td>%016llx</td><td>%s</td></tr>",
+                    (unsigned long long)dr->insns[i].addr,dr->insns[i].text);
+            if(dr->n_call_targets){
+                sb_puts(out,"</table><div style='margin-top:8px'><b>调用目标:</b> ");
+                for(size_t i=0;i<dr->n_call_targets&&i<12;i++)
+                    sb_printf(out,"<span class='pill p-info'>%s</span> ",dr->call_targets[i]);
+                sb_puts(out,"</div>");
+            } else sb_puts(out,"</table>");
+            if(dr->stack_strings)
+                sb_printf(out,"<div style='color:#e05555'>⚠ 栈字符串构造模式 ×%zu（FLOSS 类静态检出）</div>",dr->stack_strings);
+            if(dr->api_hashing)
+                sb_puts(out,"<div style='color:#e05555'>⚠ API 哈希解析循环模式（解密/反分析）</div>");
+            sb_puts(out,"</div>");
+            dis_result_free(dr);
+        }
     }
     h2(out,"可视化 / Visualization");
     report_image_embed(p,out);

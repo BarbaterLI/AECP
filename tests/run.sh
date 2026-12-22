@@ -236,5 +236,17 @@ assert any(t['id']=='T1070.006' and t['name'] for t in d2['attck']), d2.get('att
 assert any(r['id']=='IMP-SETFILETIME' for r in d2['rules'])"
 t $? "v1.2: ATT&CK mapping + ns + byte signatures"
 
+# 15. v1.3: entry disasm
+./build/mkpe /tmp/p3.exe plain
+"$AECP" check /tmp/p3.exe --json "$BUILD/dis.json" >/dev/null 2>&1
+python3 -c "
+import json; d=json.load(open('$BUILD/dis.json'))
+pe=d['pe']
+assert 'entry_disasm' in pe and pe['entry_disasm'][2]['text'].startswith('movabs rbx'), pe.get('entry_disasm')
+assert pe.get('disasm_flags',{}).get('stack_string_writes',0)>=1, pe.get('disasm_flags')
+ids=[x['id'] for x in d['indicators']]
+assert 'AECP-DIS-001' in ids, ids"
+t $? "v1.3: capstone entry disasm + stack-string indicator"
+
 echo "=== tests: $PASS pass / $FAIL fail ==="
 exit $FAIL
