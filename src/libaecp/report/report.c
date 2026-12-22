@@ -255,14 +255,15 @@ void report_json(const report_ctx *rc, sbuf *out){
         for(int i=0;i<nh;i++){
             if(!hits[i]->attck) continue;
             bool seen=false;
-            for(int k=0;k<i;k++) if(hits[k]->attck&&hits[k]->attck==hits[i]->attck) seen=true;
+            for(int k=0;k<i;k++)
+                if(hits[k]->attck&&!strcmp(hits[k]->attck,hits[i]->attck)) seen=true;
             if(seen) continue;
             jw_obj_begin(&j);
             jw_key(&j,"id"); jw_str(&j,hits[i]->attck);
             jw_key(&j,"name"); jw_str(&j,attck_name(hits[i]->attck));
             jw_key(&j,"rules"); jw_arr_begin(&j);
             for(int k=0;k<nh;k++)
-                if(hits[k]->attck==hits[i]->attck) jw_str(&j,hits[k]->id);
+                if(hits[k]->attck&&!strcmp(hits[k]->attck,hits[i]->attck)) jw_str(&j,hits[k]->id);
             jw_arr_end(&j);
             jw_obj_end(&j);
         }
@@ -272,12 +273,12 @@ void report_json(const report_ctx *rc, sbuf *out){
         for(int i=0;i<nh;i++){
             if(!hits[i]->ns) continue;
             bool seen=false;
-            for(int k=0;k<i;k++) if(hits[k]->ns&&hits[k]->ns==hits[i]->ns) seen=true;
+            for(int k=0;k<i;k++) if(hits[k]->ns&&!strcmp(hits[k]->ns,hits[i]->ns)) seen=true;
             if(seen) continue;
             jw_obj_begin(&j);
             jw_key(&j,"ns"); jw_str(&j,hits[i]->ns);
             jw_key(&j,"rules"); jw_arr_begin(&j);
-            for(int k=0;k<nh;k++) if(hits[k]->ns==hits[i]->ns) jw_str(&j,hits[k]->id);
+            for(int k=0;k<nh;k++) if(hits[k]->ns&&!strcmp(hits[k]->ns,hits[i]->ns)) jw_str(&j,hits[k]->id);
             jw_arr_end(&j);
             jw_obj_end(&j);
         }

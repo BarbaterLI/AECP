@@ -43,18 +43,32 @@ int main(int argc, char **argv){
     unsigned fileend=0xA00;
     /* ---- imports (dir1): 3 descriptors + terminator ---- */
     w32(0x600,0x20C0); w32(0x600+12,0x2060); w32(0x600+16,0x20C0);
-    w32(0x614,0x20E0); w32(0x614+12,0x2080); w32(0x614+16,0x20E0);
-    w32(0x628,0x2100); w32(0x628+12,0x20A0); w32(0x628+16,0x2100);
-    /* desc terminator at 0x63C all-zero */
+    w32(0x614,0x20F8); w32(0x614+12,0x2080); w32(0x614+16,0x20F8);
+    w32(0x628,0x2108); w32(0x628+12,0x20A0); w32(0x628+16,0x2108);
     strcpy((char*)b+0x660,"KERNEL32.dll");
     strcpy((char*)b+0x680,"USER32.dll");
     strcpy((char*)b+0x6A0,"ODD.dll");
-    w32(0x6C0,0x2120); w32(0x6C8,0);   /* OFT1 */
-    w32(0x6E0,0x2140); w32(0x6E8,0);   /* OFT2 */
-    w32(0x700,0x2160); w32(0x708,0);   /* OFT3 */
-    w32(0x720,0); strcpy((char*)b+0x722,"ExitProcess");
-    w32(0x740,0); strcpy((char*)b+0x742,"MessageBoxA");
-    w32(0x760,0); strcpy((char*)b+0x762,"DoThing");
+    /* KERNEL32 OFT (5+term) */
+    w32(0x6C0,0x2118); w32(0x6C4,0);
+    w32(0x6C8,0x2138); w32(0x6CC,0);
+    w32(0x6D0,0x2158); w32(0x6D4,0);
+    w32(0x6D8,0x2178); w32(0x6DC,0);
+    w32(0x6E0,0x2198); w32(0x6E4,0);
+    w32(0x6E8,0); w32(0x6EC,0);
+    /* USER32 OFT (1+term) */
+    w32(0x6F8,0x21B8); w32(0x6FC,0);
+    w32(0x700,0); w32(0x704,0);
+    /* ODD OFT (1+term) */
+    w32(0x708,0x21D8); w32(0x70C,0);
+    w32(0x710,0); w32(0x714,0);
+    /* IBNs */
+    w32(0x718,0); strcpy((char*)b+0x71A,"ExitProcess");
+    w32(0x738,0); strcpy((char*)b+0x73A,"WriteFile");
+    w32(0x758,0); strcpy((char*)b+0x75A,"CreateFileA");
+    w32(0x778,0); strcpy((char*)b+0x77A,"SetFileTime");
+    w32(0x798,0); strcpy((char*)b+0x79A,"DeleteFileA");
+    w32(0x7B8,0); strcpy((char*)b+0x7BA,"MessageBoxA");
+    w32(0x7D8,0); strcpy((char*)b+0x7DA,"DoThing");
     w32(DD+8,0x2000); w32(DD+12,80);
     /* ---- variants ---- */
     if(!strcmp(v,"tls")){
@@ -70,11 +84,11 @@ int main(int argc, char **argv){
         w32(SH+8,0); w32(SH+16,0);           /* UPX0 vsize=0 raw=0 */
         w32(OH+16,0x2000);                    /* entry into UPX1(last) */
         uint32_t seed=0x12345;
-        for(unsigned i=0x780;i<0xA00;i++){ seed^=seed<<13; seed^=seed>>17; seed^=seed<<5; b[i]=(unsigned char)(seed>>24); }
+        for(unsigned i=0x800;i<0xA00;i++){ seed^=seed<<13; seed^=seed>>17; seed^=seed<<5; b[i]=(unsigned char)(seed>>24); }
         b[0x8F]='U';b[0x90]='P';b[0x91]='X';b[0x92]='!';
-        strcpy((char*)b+0x722,"LoadLibraryA");   /* IBN1 name slot */
-        strcpy((char*)b+0x742,"GetProcAddress");   /* IBN2 name slot */
-        strcpy((char*)b+0x762,"VirtualAlloc");    /* IBN3 name slot */
+        strcpy((char*)b+0x722,"LoadLibraryA");
+        strcpy((char*)b+0x742,"GetProcAddress");
+        strcpy((char*)b+0x762,"VirtualAlloc");
     }
     if(!strcmp(v,"overlay")) fileend+=0x1000;
     if(!strcmp(v,"rich")){

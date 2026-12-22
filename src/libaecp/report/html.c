@@ -162,14 +162,14 @@ void report_html(const report_ctx *rc, sbuf *out){
             const aecp_rule *r=hr.h[i];
             if(!r->attck) continue;
             bool seen=false;
-            for(int k=0;k<i;k++) if(hr.h[k]->attck==r->attck) seen=true;
+            for(int k=0;k<i;k++) if(hr.h[k]->attck&&!strcmp(hr.h[k]->attck,r->attck)) seen=true;
             if(seen) continue;
             if(!printed++){ h2(out,"ATT&CK 映射 / Mapping"); sb_puts(out,"<div class=card><table>"
                 "<tr><th>technique</th><th>name</th><th>rules</th></tr>"); }
             sb_printf(out,"<tr><td>%s</td><td>%s</td><td>",r->attck,
                 attck_name(r->attck)?attck_name(r->attck):"—");
             for(int k=0;k<hr.n;k++)
-                if(hr.h[k]->attck==r->attck) sb_printf(out,"%s ",hr.h[k]->id);
+                if(hr.h[k]->attck&&!strcmp(hr.h[k]->attck,r->attck)) sb_printf(out,"%s ",hr.h[k]->id);
             sb_puts(out,"</td></tr>");
         }
         if(printed) sb_puts(out,"</table></div>");
