@@ -20,6 +20,44 @@ static void b64_append(sbuf *b, const unsigned char *d, size_t n){
         sb_putc(b,t[(d[i+1]&15)<<2]); sb_putc(b,'='); }
 }
 
+/* import-count x file-entropy scatter for a batch of files (v1.2 ★)
+ * rows: (path, imports, entropy) rendered as SVG dots — one screen shows
+ * family shapes (packed cluster hi-entropy/lo-imports corner). */
+void report_scatter_embed(const char *const *paths, size_t n, sbuf *html){
+    if(n<1) return;
+    sb_puts(html,"<div class=card><h3>import × entropy 散点 / scatter（自创视图：家族形态一屏）</h3>"
+        "<svg id=ie viewBox='0 0 460 240' style='width:100%;height:260px;border:1px solid #2a313a'>"
+        "<line x1='40' y1='210' x2='440' y2='210' stroke='#2a313a'/>"
+        "<line x1='40' y1='210' x2='40' y2='10' stroke='#2a313a'/>"
+        "<text x='240' y='230' fill='#8b96a3' font-size='10' text-anchor='middle'>imports →</text>"
+        "<text x='12' y='120' fill='#8b96a3' font-size='10' transform='rotate(-90 12 120)'>entropy ↑</text>");
+    size_t maximp=4;
+    double *imps=calloc(n,sizeof(double)), *ents=calloc(n,sizeof(double));
+    for(size_t i=0;i<n;i++){
+        pe_obj *p=pe_load(paths[i]);
+        if(!p||!p->secs){ if(p) pe_free(p); imps[i]=-1; continue; }
+        pe_parse_all(p);
+        size_t cnt=0;
+        for(size_t k=0;k<p->nimp;k++) cnt+=p->imports[k].nf;
+        imps[i]=(double)cnt;
+        ents[i]=p->file_entropy;
+        if(cnt>maximp) maximp=cnt;
+        pe_free(p);
+    }
+    for(size_t i=0;i<n;i++){
+        if(imps[i]<0) continue;
+        int x=40+(int)(imps[i]/(double)(maximp?maximp:1)*380);
+        int y=210-(int)(ents[i]/8.0*195);
+        if(y<10){ y=10; }
+        if(x>436){ x=436; }
+        sb_printf(html,"<circle cx='%d' cy='%d' r='4' fill='#4f9cf7' opacity='0.8'>"
+            "<title>%s: imports=%d entropy=%.2f</title></circle>",
+            x,y,paths[i],(int)imps[i],ents[i]);
+    }
+    free(imps); free(ents);
+    sb_puts(html,"</svg><div style='color:#8b96a3;font-size:12px'>"
+        "右上=复杂高熵工具；右下=大而平（数据为主）；左上=少导入高熵=壳/加密器特征</div></div>");
+}
 void report_image_embed(const pe_obj *p, sbuf *html){
     if(!p->data||p->size<256) return;
     /* byte-plot: downsample to 256x256 grayscale; stride sampling */

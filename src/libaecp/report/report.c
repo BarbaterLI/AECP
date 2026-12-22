@@ -18,6 +18,19 @@ static void emit_ind(const char *id,int sev,const char *zh,const char *en,void *
     jw_key(j,"desc_en"); jw_str(j,en);
     jw_obj_end(j);
 }
+static void emit_rule(const aecp_rule *r,void *ctx);
+static void emit_sig(const char *name,int sev,void *ctx){
+    jw *j=ctx;
+    jw_obj_begin(j);
+    jw_key(j,"name"); jw_str(j,name);
+    jw_key(j,"severity"); jw_str(j,report_sev_name(sev));
+    jw_obj_end(j);
+}
+struct hitsref { const aecp_rule *h[64]; int n; };
+static void collect_rule_ref(const aecp_rule *r,void *ctx){
+    struct hitsref *hr=ctx;
+    if(hr->n<64) hr->h[hr->n++]=r;
+}
 static void emit_rule(const aecp_rule *r,void *ctx){
     jw *j=ctx;
     jw_obj_begin(j);
@@ -232,6 +245,47 @@ void report_json(const report_ctx *rc, sbuf *out){
     /* rules */
     jw_key(&j,"rules"); jw_arr_begin(&j);
     rules_scan(p,emit_rule,&j);
+    jw_arr_end(&j);
+    /* capa-style ATT&CK mapping (inline technique ids aggregated + names) */
+    {
+        jw_key(&j,"attck"); jw_arr_begin(&j);
+        struct hitsref hr={0};
+        rules_scan(p,collect_rule_ref,&hr);
+        const aecp_rule *const *hits=hr.h; int nh=hr.n;
+        for(int i=0;i<nh;i++){
+            if(!hits[i]->attck) continue;
+            bool seen=false;
+            for(int k=0;k<i;k++) if(hits[k]->attck&&hits[k]->attck==hits[i]->attck) seen=true;
+            if(seen) continue;
+            jw_obj_begin(&j);
+            jw_key(&j,"id"); jw_str(&j,hits[i]->attck);
+            jw_key(&j,"name"); jw_str(&j,attck_name(hits[i]->attck));
+            jw_key(&j,"rules"); jw_arr_begin(&j);
+            for(int k=0;k<nh;k++)
+                if(hits[k]->attck==hits[i]->attck) jw_str(&j,hits[k]->id);
+            jw_arr_end(&j);
+            jw_obj_end(&j);
+        }
+        jw_arr_end(&j);
+        /* namespace summary */
+        jw_key(&j,"namespaces"); jw_arr_begin(&j);
+        for(int i=0;i<nh;i++){
+            if(!hits[i]->ns) continue;
+            bool seen=false;
+            for(int k=0;k<i;k++) if(hits[k]->ns&&hits[k]->ns==hits[i]->ns) seen=true;
+            if(seen) continue;
+            jw_obj_begin(&j);
+            jw_key(&j,"ns"); jw_str(&j,hits[i]->ns);
+            jw_key(&j,"rules"); jw_arr_begin(&j);
+            for(int k=0;k<nh;k++) if(hits[k]->ns==hits[i]->ns) jw_str(&j,hits[k]->id);
+            jw_arr_end(&j);
+            jw_obj_end(&j);
+        }
+        jw_arr_end(&j);
+    }
+    /* byte signatures (DIE-style) */
+    jw_key(&j,"signatures"); jw_arr_begin(&j);
+    sigs_scan(p,emit_sig,&j);
     jw_arr_end(&j);
     /* errors */
     jw_key(&j,"errors"); jw_arr_begin(&j);

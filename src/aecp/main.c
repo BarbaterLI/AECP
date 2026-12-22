@@ -41,6 +41,8 @@ static int do_check(const char *path, const char *json_out, const char *html_out
     if(html_out){
         sbuf h; sb_init(&h);
         report_html(&rc,&h);
+        const char *pv[1]={path};
+        report_scatter_embed(pv,1,&h);
         fs_write_file(html_out,h.s,h.len);
         fprintf(stderr,"html report: %s\n",html_out);
         sb_free(&h);
@@ -143,6 +145,17 @@ int main(int argc, char **argv){
         if(jl) fs_write_file(jl,all.s,all.len);
         else fwrite(all.s,1,all.len,stdout);
         sb_free(&all);
+        /* batch scatter html */
+        const char **paths=malloc((size_t)argc*sizeof(char*));
+        size_t np=0;
+        for(int i=2;i<argc&&strcmp(argv[i],"--jsonl");i++) paths[np++]=argv[i];
+        sbuf sh; sb_init(&sh);
+        sb_puts(&sh,"<!doctype html><meta charset=utf-8><title>AECP scatter</title>"
+            "<body style='background:#111418'>");
+        report_scatter_embed(paths,np,&sh);
+        fs_write_file("scatter.html",sh.s,sh.len);
+        fprintf(stderr,"scatter: scatter.html (%zu files)\n",np);
+        sb_free(&sh); free(paths);
         return 0;
     }
     if(!strcmp(cmd,"history")){

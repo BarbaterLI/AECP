@@ -224,5 +224,15 @@ t $? "v1.2: cluster separates packed sample"
 grep -q '"tlsh"' history.jsonl
 t $? "v1.2: history.jsonl has tlsh"
 
+# 14. v1.2: ATT&CK mapping + signatures
+python3 -c "
+import json
+d=json.load(open('$BUILD/upx.json'))
+assert 'attck' in d and any(t['id']=='T1027.002' for t in d['attck']), d.get('attck')
+assert any(t['name'] and 'Packing' in t['name'] for t in d['attck'])
+assert any(s['name']=='UPX' for s in d['signatures']), d.get('signatures')
+assert any(n['ns']=='packer' for n in d['namespaces'])"
+t $? "v1.2: ATT&CK mapping + ns + byte signatures"
+
 echo "=== tests: $PASS pass / $FAIL fail ==="
 exit $FAIL

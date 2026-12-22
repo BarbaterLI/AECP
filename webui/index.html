@@ -107,6 +107,16 @@ function renderOverview(d){
   kv("加壳证据",(p.packer&&p.packer.names||[]).join(", ")||"无");
   kv("签名",(d.signature&&d.signature.state)||"unknown");
   h+="</div>";
+  if((d.attck||[]).length){
+    h+="<div class=card><h3>ATT&CK 映射</h3><table><tr><th>technique</th><th>name</th><th>rules</th></tr>";
+    d.attck.forEach(t=>h+=`<tr><td>${esc(t.id)}</td><td>${esc(t.name||"—")}</td><td>${esc((t.rules||[]).join(" "))}</td></tr>`);
+    h+="</table></div>";
+  }
+  if((d.signatures||[]).length){
+    h+="<div class=card><h3>字节签名 / Byte signatures</h3>";
+    d.signatures.forEach(s=>h+=`<span class="pill p-${s.severity}">${esc(s.name)}</span> `);
+    h+="</div>";
+  }
   h+="<div class=card><h3>指标 Indicators</h3>";
   (ind||[]).forEach(i=>h+=`<div class=row style="position:relative;height:auto;padding:4px 0">
     <span class="pill p-${i.severity}">${i.severity}</span>

@@ -5,56 +5,75 @@
 
 static const aecp_rule RULES[]={
 /* ---- packers ---- */
-{.id="PACK-UPX",.sev=3,.zh="UPX 加壳特征",.en="UPX packed signature",
+{.id="PACK-UPX",.ns="packer",.attck="T1027.002",.sev=3,.zh="UPX 加壳特征",.en="UPX packed signature",
  .section_name="UPX0",.import_fn="LoadLibraryA",.max_imports=7},
-{.id="PACK-UPX-MAGIC",.sev=3,.zh="UPX! magic 命中",.en="UPX! magic found",
+{.id="PACK-UPX-MAGIC",.ns="packer",.sev=3,.zh="UPX! magic 命中",.en="UPX! magic found",
  .byte_magic="UPX!"},
-{.id="PACK-ENTROPY",.sev=2,.zh="高熵压缩节",.en="high-entropy compressed section",
+{.id="PACK-ENTROPY",.ns="packer",.sev=2,.zh="高熵压缩节",.en="high-entropy compressed section",
  .min_entropy=7.4,.min_filesize=0x400},
-{.id="PACK-THEMIDA",.sev=3,.zh="Themida/WinLicense 节名",.en="Themida section name",
+{.id="PACK-THEMIDA",.ns="packer",.attck="T1027.002",.sev=3,.zh="Themida/WinLicense 节名",.en="Themida section name",
  .section_name=".themida"},
-{.id="PACK-VMPROTECT",.sev=3,.zh="VMProtect 节名",.en="VMProtect section name",
+{.id="PACK-VMPROTECT",.ns="packer",.attck="T1027.002",.sev=3,.zh="VMProtect 节名",.en="VMProtect section name",
  .section_name=".vmp0"},
-{.id="PACK-ASP",.sev=3,.zh="ASPack 节名",.en="ASPack section name",
+{.id="PACK-ASP",.ns="packer",.sev=3,.zh="ASPack 节名",.en="ASPack section name",
  .section_name=".aspack"},
-{.id="PACK-MPRESS",.sev=3,.zh="MPRESS 节名",.en="MPRESS section name",
+{.id="PACK-MPRESS",.ns="packer",.sev=3,.zh="MPRESS 节名",.en="MPRESS section name",
  .section_name=".mpress"},
-{.id="PACK-ENTRY-LAST",.sev=2,.zh="入口点在末节(壳形态)",.en="entry in last section",
+{.id="PACK-ENTRY-LAST",.ns="packer",.sev=2,.zh="入口点在末节(壳形态)",.en="entry in last section",
  .entry_last_sec=1},
 /* ---- layout / behaviors ---- */
-{.id="STR-DOWNLOAD",.sev=2,.zh="包含下载 URL 字符串",.en="download URL string present",
+{.id="STR-DOWNLOAD",.ns="communication",.sev=2,.zh="包含下载 URL 字符串",.en="download URL string present",
  .any_string="http"},
-{.id="STR-CMD",.sev=2,.zh="包含 cmd 调用字符串",.en="cmd invocation string",
+{.id="STR-CMD",.ns="execution",.attck="T1059.003",.sev=2,.zh="包含 cmd 调用字符串",.en="cmd invocation string",
  .any_string="cmd.exe"},
-{.id="STR-POWERSHELL",.sev=3,.zh="包含 powershell 字符串",.en="powershell string",
+{.id="STR-POWERSHELL",.ns="execution",.attck="T1059.001",.sev=3,.zh="包含 powershell 字符串",.en="powershell string",
  .any_string="powershell"},
-{.id="STR-KEYLOG-MUTEX",.sev=2,.zh="Global 互斥体名(实例锁)",.en="Global\\ mutex name",
+{.id="STR-KEYLOG-MUTEX",.ns="collection",.attck="T1071",.sev=2,.zh="Global 互斥体名(实例锁)",.en="Global\\ mutex name",
  .any_string="Global\\\\"},
-{.id="API-CRT",.sev=2,.zh="远程线程创建 API",.en="CreateRemoteThread API import",
+{.id="API-CRT",.ns="injection",.attck="T1055",.sev=2,.zh="远程线程创建 API",.en="CreateRemoteThread API import",
  .import_fn="CreateRemoteThread"},
-{.id="API-WPM",.sev=3,.zh="跨进程写内存 API",.en="WriteProcessMemory API import",
+{.id="API-WPM",.ns="injection",.attck="T1055",.sev=3,.zh="跨进程写内存 API",.en="WriteProcessMemory API import",
  .import_fn="WriteProcessMemory"},
-{.id="API-KEYBOARD-HOOK",.sev=3,.zh="键盘钩子 API",.en="SetWindowsHookEx import",
+{.id="API-KEYBOARD-HOOK",.ns="collection",.attck="T1056.001",.sev=3,.zh="键盘钩子 API",.en="SetWindowsHookEx import",
  .import_fn="SetWindowsHookEx"},
-{.id="API-DEBUGGER",.sev=1,.zh="反调试 API 组",.en="IsDebuggerPresent import",
+{.id="API-DEBUGGER",.ns="anti-analysis",.attck="T1622",.sev=1,.zh="反调试 API 组",.en="IsDebuggerPresent import",
  .import_fn="IsDebuggerPresent"},
-{.id="API-SERVICE",.sev=1,.zh="服务创建 API",.en="CreateService API import",
+{.id="API-SERVICE",.ns="persistence",.attck="T1543.003",.sev=1,.zh="服务创建 API",.en="CreateService API import",
  .import_fn="CreateServiceW"},
-{.id="API-SCHTASKS",.sev=2,.zh="计划任务命令",.en="schtasks command string",
+{.id="API-SCHTASKS",.ns="persistence",.attck="T1053.005",.sev=2,.zh="计划任务命令",.en="schtasks command string",
  .any_string="schtasks"},
-{.id="STR-REG-AUTORUN",.sev=2,.zh="自启动注册表键",.en="autorun registry string",
+{.id="STR-REG-AUTORUN",.ns="persistence",.attck="T1060",.sev=2,.zh="自启动注册表键",.en="autorun registry string",
  .any_string="CurrentVersion\\\\Run"},
-{.id="STR-TEMP-DROP",.sev=1,.zh="TEMP 目录落盘字符串",.en="TEMP drop path",
+{.id="STR-TEMP-DROP",.ns="host-interaction",.sev=1,.zh="TEMP 目录落盘字符串",.en="TEMP drop path",
  .any_string="\\TEMP\\"},
-{.id="NET-WINSOCK",.sev=1,.zh="Winsock 网络栈导入",.en="Winsock networking import",
+{.id="NET-WINSOCK",.ns="communication",.sev=1,.zh="Winsock 网络栈导入",.en="Winsock networking import",
  .import_fn="WSAStartup"},
-{.id="NET-CURL-URL",.sev=1,.zh="URLDownloadToFile 导入",.en="URLDownloadToFile import",
+{.id="NET-CURL-URL",.ns="communication",.attck="T1105",.sev=1,.zh="URLDownloadToFile 导入",.en="URLDownloadToFile import",
  .import_fn="URLDownloadToFileA"},
 /* ---- dotnet ---- */
-{.id="NET-ASSEMBLY",.sev=0,.zh=".NET 托管程序",.en="managed .NET assembly",
+{.id="NET-ASSEMBLY",.ns="n/a",.sev=0,.zh=".NET 托管程序",.en="managed .NET assembly",
  .is_managed=1},
 };
 
+/* ATT&CK names (MITRE ATT&CK Enterprise; static subset for matched techniques) */
+static const struct { const char *id, *name; } ATTK_NAMES[]={
+{"T1027.002","Software Packing"},
+{"T1055","Process Injection"},
+{"T1059.001","Command and Scripting Interpreter: PowerShell"},
+{"T1059.003","Command and Scripting Interpreter: Windows Command Shell"},
+{"T1053.005","Scheduled Task/Job: Scheduled Task"},
+{"T1056.001","Impair Process Memory: Input Capture: Keylogging"},
+{"T1060","Registry Run Keys / Startup Folder"},
+{"T1071","Application Layer Protocol"},
+{"T1105","Ingress Tool Transfer"},
+{"T1543.003","Create or Modify System Process: Windows Service"},
+{"T1622","Debugger Evasion"},
+};
+const char *attck_name(const char *technique_id){
+    for(size_t i=0;i<sizeof ATTK_NAMES/sizeof*ATTK_NAMES;i++)
+        if(!strcmp(ATTK_NAMES[i].id,technique_id)) return ATTK_NAMES[i].name;
+    return NULL;
+}
 static bool import_has(const pe_obj *p, const char *fn){
     for(size_t i=0;i<p->nimp;i++)
         for(size_t j=0;j<p->imports[i].nf;j++){
