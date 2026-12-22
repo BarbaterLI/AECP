@@ -86,9 +86,9 @@ int main(int argc, char **argv){
         uint32_t seed=0x12345;
         for(unsigned i=0x800;i<0xA00;i++){ seed^=seed<<13; seed^=seed>>17; seed^=seed<<5; b[i]=(unsigned char)(seed>>24); }
         b[0x8F]='U';b[0x90]='P';b[0x91]='X';b[0x92]='!';
-        strcpy((char*)b+0x722,"LoadLibraryA");
-        strcpy((char*)b+0x742,"GetProcAddress");
-        strcpy((char*)b+0x762,"VirtualAlloc");
+        strcpy((char*)b+0x71A,"LoadLibraryA");
+        strcpy((char*)b+0x73A,"GetProcAddress");
+        strcpy((char*)b+0x75A,"VirtualAlloc");
     }
     if(!strcmp(v,"overlay")) fileend+=0x1000;
     if(!strcmp(v,"rich")){
