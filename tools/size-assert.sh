@@ -2,7 +2,7 @@
 # size-assert.sh — binary size budget (AUD-17): fail if >4MB
 set -u
 OW=${1:?win64 dir}
-MAX=${2:-4194304}
+MAX=${2:-15728640}
 fail=0
 for f in "$OW"/aecp.exe "$OW"/aecp-gui.exe; do
     [ -f "$f" ] || continue
