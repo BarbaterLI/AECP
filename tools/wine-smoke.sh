@@ -26,6 +26,11 @@ exec "$ROOT/usr/lib/wine/wineserver64" -p0 "\$@"
 WEOF
     chmod +x "$ROOT/usr/lib/wine/wineserver"
 fi
+# gotcha 4: failed prefix creation leaves EMPTY system32 (wine expects symlink to loaders)
+P32="$WINEPREFIX/drive_c/windows/system32"
+if [ -d "$P32" ] && [ ! -L "$P32" ] && [ -z "$(ls -A "$P32" 2>/dev/null)" ]; then
+    rmdir "$P32" 2>/dev/null && ln -s "$ROOT/usr/lib/x86_64-linux-gnu/wine/x86_64-windows" "$P32"
+fi
 # gotcha 2: zlib1.dll for wine's user32/dbghelp
 WDIR="$ROOT/usr/lib/x86_64-linux-gnu/wine/x86_64-windows"
 [ -f "$WDIR/zlib1.dll" ] || cp "$ROOT/../mingw/usr/x86_64-w64-mingw32/lib/zlib1.dll" "$WDIR/" 2>/dev/null

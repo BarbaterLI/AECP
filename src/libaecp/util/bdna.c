@@ -107,9 +107,10 @@ void bdna_cap_cmp(bdna_cap *a, bdna_cap *b, bdna_t *da, bdna_t *db, double *jacc
     uni+=(a->gn-i)+(b->gn-j);
     *jaccard=uni? (double)inter/(double)uni : 1.0;
 }
-void bdna_finalize(bdna_cap *c){
-    /* fold 4-gram hashes into final ngram_hash without needing a peer */
+void bdna_finalize(bdna_cap *c, bdna_t *out){
+    /* fold 4-gram hashes into final ngram_hash; return snapshot by value */
     bdna_ngram_hash(c);
+    if(out) *out=c->dna;
 }
 void bdna_json(const bdna_t *b, sbuf *out){
     jw j; jw_init(&j,out);

@@ -82,3 +82,5 @@ report.html
 gui-report.*
 session-*.aecp
 *.bak2
+
+*.deb

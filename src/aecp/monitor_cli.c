@@ -89,13 +89,13 @@ int aecp_monitor_main(int argc, char **argv){
         uint32_t ec;
         if(mon_done(m,&ec)){
             fprintf(stderr,"target exited, code=%u\n",ec);
-            /* finalize in place: fold capture into its dna */
+            bdna_t dnaA;
             {
-                extern void bdna_finalize(bdna_cap *c);
-                bdna_finalize(dna);
+                extern void bdna_finalize(bdna_cap *c, bdna_t *out);
+                bdna_finalize(dna,&dnaA);
             }
             sbuf dj; sb_init(&dj);
-            bdna_json(&dna->dna,&dj);
+            bdna_json(&dnaA,&dj);
             fprintf(stderr,"behavior-DNA: %.*s\n",(int)dj.len,dj.s);
             if(df){ fputs("\"dna\":",df); fwrite(dj.s,1,dj.len,df); fputs("\n",df); }
             if(web){ sbuf b; sb_init(&b); sb_puts(&b,"{\"dna\":"); sb_putn(&b,dj.s,dj.len);

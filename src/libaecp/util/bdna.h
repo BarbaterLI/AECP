@@ -32,7 +32,7 @@ void      bdna_cap_feed(bdna_cap *c, uint8_t cat, const char *op);
 /* finalize: writes DNA + exact 4-gram Jaccard vs other capture */
 void bdna_cap_cmp(bdna_cap *a, bdna_cap *b, bdna_t *dna_a, bdna_t *dna_b,
                   double *jaccard);
-void bdna_finalize(bdna_cap *c);
+void bdna_finalize(bdna_cap *c, bdna_t *out);
 /* dump DNA as json fragment */
 void bdna_json(const bdna_t *b, sbuf *out);
 #endif
