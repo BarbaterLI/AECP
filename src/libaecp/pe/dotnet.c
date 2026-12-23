@@ -156,11 +156,11 @@ void pe_parse_dotnet(pe_obj *p){
     const unsigned char *strh=NULL,*tilde=NULL; size_t strsz=0;
     for(uint16_t s=0;s<nstreams&&s<16;s++){
         if((size_t)(q-md)+8>a+16){ break; }
-        uint32_t off=rd32(q); (void)rd32(q+4); q+=8;
+        uint32_t off=rd32(q); uint32_t ssz=rd32(q+4); q+=8;
         const char *nm=(const char*)q;
         size_t nl=strnlen(nm,32)+1; q+=(nl+3)&~(size_t)3;
-        if(!strcmp(nm,"#Strings")){ strh=md+off; strsz=sz; }
-        else if(!strcmp(nm,"#~"))   tilde=md+off;
+        if(!strcmp(nm,"#Strings")){ strh=md+off; strsz=ssz; }
+        else if(!strcmp(nm,"#~")){ tilde=md+off; }
     }
     if(!strh||!tilde) return;
     size_t tavail=0; const unsigned char *tend=pe_rptr(p,md_rva,0x7FFFFFFF,&tavail);
