@@ -49,9 +49,11 @@ void evq_push(evq *q, ev_t *e){
         free(e->op); free(e->path); free(e->detail); return;
     }
     size_t next=(q->tail+1)%q->cap;
-    if(next==q->head){ /* overflow: drop oldest, count by cat */
+    if(next==q->head){ /* overflow: drop oldest, count by cat, free its strings */
         ev_t *old=&q->ring[q->head];
         q->dropped[old->cat<EC_COUNT?old->cat:EC_SYS]++;
+        free(old->op); free(old->path); free(old->detail);
+        old->op=old->path=old->detail=NULL;
         q->head=(q->head+1)%q->cap; q->held--;
     }
     q->ring[q->tail]=*e; q->tail=next; q->held++;

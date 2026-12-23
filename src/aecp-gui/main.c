@@ -78,7 +78,8 @@ static void do_check(void){
     snprintf(msg,sizeof msg,"风险分: %d/100  %s",score,
         score>=60?"（高风险：请勿在宿主机伴随运行）":"");
     SetWindowTextA(g_lbl_result,msg);
-    EnableWindow(g_btn_run,score<60&&SendMessageW(g_chk_ack,BM_GETCHECK,0,0)==BST_CHECKED);
+    bool ack=SendMessageW(g_chk_ack,BM_GETCHECK,0,0)==BST_CHECKED;
+    EnableWindow(g_btn_run,ack&&score<60&&score>0);
     /* fill list */
     g_rows=0;
     for(int i=0;i<64;i++){ free(g_rows_data[i]); g_rows_data[i]=NULL; }
@@ -172,13 +173,12 @@ static LRESULT CALLBACK wnd_proc(HWND h,UINT m,WPARAM wp,LPARAM lp){
             of.lpstrFile=file; of.nMaxFile=MAX_PATH;
             if(GetOpenFileNameW(&of)){
                 SetWindowTextW(g_edit_file,file);
-                EnableWindow(g_btn_run,SendMessageW(g_chk_ack,BM_GETCHECK,0,0)==BST_CHECKED);
+                do_check();                     /* re-evaluate risk score on new file */
             }
         }
         if(id==301) do_check();
-        if(id==302){
-            BOOL on=SendMessageW(g_chk_ack,BM_GETCHECK,0,0)==BST_CHECKED;
-            EnableWindow(g_btn_run,on&&TRUE);
+        if(id==302){ /* ack toggled: re-run gating (score-aware in do_check) */
+            do_check();
         }
         return 0;
     }

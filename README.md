@@ -22,7 +22,7 @@ user-mode Windows program analyzer (defensive tooling for your own machine).
 | `aecp-gui.exe` | 纯 Win32 GUI（虚拟列表 + 深色模式 + Session 面板） |
 | `aecp serve` | 本地 WebUI（127.0.0.1 + 一次性 token，Host/Origin 校验） |
 
-零第三方运行时依赖；除系统 DLL 外零依赖；产物 < 1MB。
+零第三方运行时依赖；除系统 DLL 外零依赖；体积预算 15MB（当前 aecp.exe ~3MB 含 vendored Capstone）。
 
 ## 快速上手 / Quick start
 

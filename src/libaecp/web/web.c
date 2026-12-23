@@ -63,21 +63,27 @@ bool web_ws_broadcast(const char *json, size_t n){
 int web_start_bg(uint16_t port, const char *rj, const char *hr);
 
 /* ---- websocket helpers (RFC6455) ---- */
+static bool send_all_ws(SOCKET s,const char *b,size_t n){
+    while(n){ int k=send(s,b,(int)n,0); if(k<=0) return false; b+=k; n-=(size_t)k; }
+    return true;
+}
 static bool ws_send(SOCKET s,const char *data,size_t n,int opcode){
     unsigned char hdr[10]; size_t hlen=0;
-    hdr[0]=0x80|opcode;
+    hdr[0]=0x80|opcode;                 /* FIN set; server frames unmasked (RFC6455) */
     if(n<126){ hdr[1]=(unsigned char)n; hlen=2; }
     else if(n<65536){ hdr[1]=126; hdr[2]=(unsigned char)(n>>8); hdr[3]=(unsigned char)(n&0xFF); hlen=4; }
     else { hdr[1]=127; for(int i=0;i<8;i++) hdr[9-i]=(unsigned char)(n>>(8*i)); hlen=10; }
-    if(send(s,(char*)hdr,(int)hlen,0)<0||send(s,data,(int)n,0)<0) return false;
-    return true;
+    return send_all_ws(s,(char*)hdr,hlen)&&send_all_ws(s,data,n);
 }
 static int ws_read_frame(SOCKET s,unsigned char *op,char **payload,size_t *plen){
     unsigned char h[2];
     int r=recv(s,(char*)h,2,0);
     if(r<2) return -1;
+    if(!(h[0]&0x80)) return -1;          /* client must set FIN (audit P2) */
+    if(h[0]&0x70) return -1;             /* RSV bits must be zero */
     *op=h[0]&0x0F;
     bool masked=h[1]&0x80;
+    if(!masked) return -1;                /* client frames MUST be masked (RFC6455 §5.1) */
     size_t len=h[1]&0x7F;
     if(len==126){ unsigned char x[2]; if(recv(s,(char*)x,2,0)<2) return -1; len=(size_t)x[0]<<8|x[1]; }
     else if(len==127){ unsigned char x[8]; if(recv(s,(char*)x,8,0)<8) return -1;
@@ -95,10 +101,24 @@ static int ws_read_frame(SOCKET s,unsigned char *op,char **payload,size_t *plen)
     return 0;
 }
 static void gen_token(char out[33]){
-    for(int i=0;i<32;i++){
+    unsigned char rb[16];
+    /* crypto-strong when BCrypt available; fall back to rand (unchanged flow) */
+    typedef LONG (WINAPI *BCGR)(LPCSTR,PVOID,ULONG,ULONG);
+    HMODULE bc=LoadLibraryW(L"bcrypt.dll");
+    bool strong=false;
+    if(bc){
+        BCGR g=(BCGR)(void*)GetProcAddress(bc,"BCryptGenRandom");
+        if(g&&g(NULL,rb,sizeof rb,0x00000002)==0/*BCRYPT_USE_SYSTEM_PREFERRED_RNG*/) strong=true;
+    }
+    if(strong){
         static const char hex[]="0123456789abcdef";
-        unsigned r=(unsigned)rand();
-        out[i]=hex[r&15];
+        for(int i=0;i<32;i++) out[i]=hex[rb[i>>1]>>(i&1?0:4)&0xF];
+    } else {
+        for(int i=0;i<32;i++){
+            static const char hex[]="0123456789abcdef";
+            unsigned r=(unsigned)rand();
+            out[i]=hex[r&15];
+        }
     }
     out[32]=0;
 }
@@ -126,8 +146,14 @@ static bool check_host(const struct req *r,uint16_t port){
     snprintf(e1,sizeof e1,"127.0.0.1:%u",(unsigned)port);
     snprintf(e2,sizeof e2,"localhost:%u",(unsigned)port);
     if(r->host[0]&&strcmp(r->host,e1)&&strcmp(r->host,e2)) return false;
-    if(r->origin[0]&&!strstr(r->origin,"127.0.0.1")&&!strstr(r->origin,"localhost"))
-        return false;
+    if(r->origin[0]){
+        /* exact origin check: allow only http(s)://127.0.0.1:<port> or ...localhost:<port>
+         * (audit P2: substring match admitted 127.0.0.1.evil.com) */
+        char e1[64],e2[64];
+        snprintf(e1,sizeof e1,"http://127.0.0.1:%u",(unsigned)port);
+        snprintf(e2,sizeof e2,"http://localhost:%u",(unsigned)port);
+        if(strcmp(r->origin,e1)&&strcmp(r->origin,e2)) return false;
+    }
     return true;
 }
 static bool token_ok(const struct web_server *w,const struct req *r){

@@ -97,7 +97,8 @@ void pe_stackstring_scan(const pe_obj *p, dis_result *d, size_t window){
         if(!strncmp(t,"movabs",6)){
             mov_imm64++;
             /* printable 64-bit immediate = stack string material */
-            unsigned long long v=strtoull(strchr(t,'0'),NULL,16);
+            const char *z=strchr(t,'0');
+            unsigned long long v=z?strtoull(z,NULL,16):0;
             if(v>=0x2020202020202020ULL&&v<=0x7f7f7f7f7f7f7f7fULL) printable_movabs++;
         }
         if(!strncmp(t,"push 0x",7)){

@@ -54,17 +54,18 @@ int aecp_monitor_main(int argc, char **argv){
         }
     }
     if(web){
-        /* static check first so Overview tab has data */
-        sbuf cmd; sb_init(&cmd);
-        extern int aecp_do_check_to(const char *path);
-        sb_printf(&cmd,"\"%s\"",what);
-        aecp_do_check_to(what);
-        web_start_bg(17731,"report.json","report.html");
-        sb_free(&cmd);
+        if(!strcmp(what,"attach")){   /* attach mode: no file to check */
+            web_start_bg(17731,"report.json","report.html");
+        } else {
+            extern int aecp_do_check_to(const char *path);
+            aecp_do_check_to(what);
+            web_start_bg(17731,"report.json","report.html");
+        }
     }
     /* stream NDJSON to stdout + .aecp dump */
     char dumppath[256]; snprintf(dumppath,sizeof dumppath,"session-%u.aecp",m->target_pid);
     FILE *df=fopen(dumppath,"wb");
+    if(!df) df=NULL;  /* dump optional; events still stream */
     sbuf hdr; sb_init(&hdr);
     sb_printf(&hdr,"{\"aecp-dump\":\"1\",\"target_pid\":%u,\"note\":\"NDJSON events follow\"}\n",m->target_pid);
     fwrite(hdr.s,1,hdr.len,df); sb_free(&hdr);
@@ -88,10 +89,13 @@ int aecp_monitor_main(int argc, char **argv){
         uint32_t ec;
         if(mon_done(m,&ec)){
             fprintf(stderr,"target exited, code=%u\n",ec);
-            bdna_t dnaA,dnaB_unused; double jac_unused;
-            bdna_cap_cmp(dna,dna,&dnaA,&dnaB_unused,&jac_unused);
+            /* finalize in place: fold capture into its dna */
+            {
+                extern void bdna_finalize(bdna_cap *c);
+                bdna_finalize(dna);
+            }
             sbuf dj; sb_init(&dj);
-            bdna_json(&dnaA,&dj);
+            bdna_json(&dna->dna,&dj);
             fprintf(stderr,"behavior-DNA: %.*s\n",(int)dj.len,dj.s);
             if(df){ fputs("\"dna\":",df); fwrite(dj.s,1,dj.len,df); fputs("\n",df); }
             if(web){ sbuf b; sb_init(&b); sb_puts(&b,"{\"dna\":"); sb_putn(&b,dj.s,dj.len);

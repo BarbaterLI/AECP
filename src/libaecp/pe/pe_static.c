@@ -26,6 +26,54 @@ static char *cstr_at(const pe_obj *p, uint32_t rva, size_t maxlen){
 }
 
 /* ---------- imports (dir 1 + delay dir 13) ---------- */
+static void parse_delay_dir(pe_obj *p, uint32_t rva, uint32_t size){
+    /* IMAGE_DELAYLOAD_DESCRIPTOR (32 bytes): grAttrs, szName, phmod, pIAT,
+     * pINT, pBoundIAT, pUnloadIAT, dwTimeStamp. szName is RVA when !(grAttrs&1). */
+    (void)size;
+    for(unsigned i=0;i<512;i++){
+        size_t avail=0;
+        const unsigned char *d=pe_rptr(p,rva+i*32,32,&avail);
+        if(!d||avail<32) break;
+        uint32_t attrs=rd32(d), namerva=rd32(d+4), iat=rd32(d+12);
+        if(!attrs&&!namerva&&!iat) break;
+        char *dll=NULL;
+        if(!(attrs&1)&&namerva) dll=cstr_at(p,namerva,64);
+        else if((attrs&1)&&namerva){ /* VA form: subtract image base */ 
+            uint32_t r=(uint32_t)(namerva-(uint32_t)p->image_base64);
+            dll=r?cstr_at(p,r,64):NULL;
+        }
+        if(!dll) continue;
+        pe_import_dll *slot=NULL;
+        if(p->nimp<PE_MAXIMPORTS_DLL){
+            p->imports=realloc(p->imports,(p->nimp+1)*sizeof(pe_import_dll));
+            slot=&p->imports[p->nimp++];
+            memset(slot,0,sizeof *slot);
+            slot->dll=dll; slot->delayed=true;
+        } else { free(dll); return; }
+        size_t tavail=0; uint32_t ti=0;
+        uint32_t int_rva=rd32(d+16);       /* pINT */
+        uint32_t tva=int_rva?int_rva:iat;
+        if(attrs&2){ /* INT is VA form */ tva=(uint32_t)(tva-(uint32_t)p->image_base64); }
+        for(unsigned k=0;k<PE_MAXIMPORTS_FN;k++){
+            size_t el=p->plus?8:4;
+            const unsigned char *t=pe_rptr(p,tva+k*el,el,&tavail);
+            if(!t||tavail<el) break;
+            uint64_t v=p->plus?rd64(t):rd32(t);
+            if(!v) break;
+            pe_import_fn f={0};
+            if(p->plus? (v>>63)==1 : (v>>31)==1){ f.by_ord=true; f.ord=(uint16_t)v; }
+            else{
+                const unsigned char *iby=pe_rptr(p,(uint32_t)v,2+128,NULL);
+                if(iby) f.name=aecp_strndup((const char*)iby+2,64);
+                if(!f.name){ f.by_ord=true; f.ord=0; }
+            }
+            slot->fns=realloc(slot->fns,(slot->nf+1)*sizeof(pe_import_fn));
+            slot->fns[slot->nf++]=f;
+            ti++;
+        }
+    }
+}
+
 static void parse_import_dir(pe_obj *p, uint32_t rva, uint32_t size, bool delayed){
     if(!rva) return;
     size_t avail=0;
@@ -85,6 +133,7 @@ static void parse_exports(pe_obj *p){
         uint32_t ord=0;
         const unsigned char *ot=pe_rptr(p,ordt+i*2,2,&a);
         if(ot) ord=rd16(ot);
+        if(ord<ordbase) continue;              /* underflow guard (audit P2) */
         uint32_t aidx=ord-ordbase;
         char *fwd=NULL;
         const unsigned char *ae=pe_rptr(p,eat+aidx*4,4,&a);
@@ -102,8 +151,8 @@ static void parse_exports(pe_obj *p){
 static void parse_tls(pe_obj *p){
     uint32_t rva=p->dirs[9].rva; if(!rva) return;
     size_t a=0;
-    const unsigned char *d=pe_rptr(p,rva,24,&a);
-    if(!d||a<24) return;
+    const unsigned char *d=pe_rptr(p,rva,p->plus?32:24,&a);
+    if(!d||a<(p->plus?(size_t)32:(size_t)24)) return;
     uint32_t cbva = p->plus ? (uint32_t)rd64(d+24) : rd32(d+12);
     if(!cbva) return;
     for(unsigned i=0;i<64;i++){
@@ -271,7 +320,7 @@ void pe_parse_all(pe_obj *p){
     md5_hex(p->data,p->size,p->md5);
     sha256_hex(p->data,p->size,p->sha256);
     parse_import_dir(p,p->dirs[1].rva,p->dirs[1].size,false);
-    parse_import_dir(p,p->dirs[13].rva,p->dirs[13].size,true);
+    if(p->dirs[13].rva) parse_delay_dir(p,p->dirs[13].rva,p->dirs[13].size);
     parse_exports(p);
     parse_tls(p);
     parse_debug(p);

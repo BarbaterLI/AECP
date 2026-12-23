@@ -10,13 +10,14 @@ static void add_edge(dep_graph *g, int f, int t){
     g->edges=realloc(g->edges,(g->ne+1)*sizeof(dep_edge));
     g->edges[g->ne].from=f; g->edges[g->ne].to=t; g->ne++; }
 
-static void walk(dep_graph *g, pe_obj *pe, dep_ctx *c, int depth, hmap *seen){
-    if(depth>3) return;
+static int g_parent=0;   /* node index of the current walker root */
+static void walk(dep_graph *g, pe_obj *pe, dep_ctx *c, int depth, int maxdepth, hmap *seen){
+    if(depth>maxdepth) return;
     for(size_t i=0;i<pe->nimp;i++){
         const char *dll=pe->imports[i].dll;
         uint64_t idx=0;
         if(hm_get(seen,dll,&idx)){
-            add_edge(g,0,(int)idx); /* cycles: link back to seen node (root=0 approx) */
+            add_edge(g,g_parent,(int)idx);   /* edge from current parent to seen node */
             continue;
         }
         /* resolve and try parse the dll file if found locally */
@@ -31,8 +32,10 @@ static void walk(dep_graph *g, pe_obj *pe, dep_ctx *c, int depth, hmap *seen){
         dep_node n=dep_resolve(dll,c,sub);
         add_node(g,n);
         hm_put(seen,dll,(uint64_t)g->n-1);
-        add_edge(g,0,(int)g->n-1);
-        if(sub){ walk(g,sub,c,depth+1,seen); pe_free(sub); }
+        add_edge(g,g_parent,(int)g->n-1);
+        int saved=g_parent; g_parent=(int)g->n-1;
+        if(sub){ walk(g,sub,c,depth+1,maxdepth,seen); pe_free(sub); }
+        g_parent=saved;
         if(cand) free(cand);
     }
 }
@@ -42,7 +45,7 @@ dep_graph *dep_build(pe_obj *root, dep_ctx *c, int maxdepth){
     g->root=strdup(root->path);
     hmap seen; hm_init(&seen,10);
     hm_put(&seen,"<root>",0);
-    walk(g,root,c,maxdepth,&seen);
+    walk(g,root,c,0,maxdepth,&seen);
     hm_free(&seen);
     return g;
 }

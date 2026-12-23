@@ -17,14 +17,14 @@ bool pe_defense(const pe_obj *p, pe_defense_t *out){
     if(!p->secs) return false;
     memset(out,0,sizeof *out);
     uint32_t dc=p->dllchars;
-    out->dep  = !(dc&0x20);          /* DEP disabled bit clear = enabled */
+    /* correct bit semantics (audit P1): 0x100=NX_COMPAT(DEP), 0x40=DYNAMIC_BASE(ASLR),
+     * 0x20=HIGH_ENTROPY_VA, 0x4000=GUARD_CF, 0x80=FORCE_INTEGRITY */
+    out->dep  = !!(dc&0x100);
     out->aslr = !!(dc&0x40);
-    out->cfg  = !!(dc&0x4000);       /* IMAGE_DLLCHARACTERISTICS_GUARD_CF */
-    out->gs   = !!(dc&0x400);        /* CONTROL_FLOW_GUARD? no: 0x400 = TERMINAL_SERVER_AWARE...
-                                        real GS: check load config SecurityCookie via dir 10 */
-    out->ci   = !!(dc&0x80);         /* IMAGE_DLLCHARACTERISTICS_FORCE_INTEGRITY */
-    /* high-entropy ASLR */
-    out->aslr_he = !!(dc&0x20);
+    out->cfg  = !!(dc&0x4000);
+    out->gs   = false;               /* /GS cookie lives in LoadConfig(dir 10); set by caller if parsed */
+    out->ci   = !!(dc&0x80);
+    out->aslr_he = !!(dc&0x20)&&out->aslr;
     /* W^X across sections: no section both W and X */
     bool wx=false;
     for(int i=0;i<p->nsec;i++){
