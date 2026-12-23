@@ -114,7 +114,7 @@ static const aecp_rule RULES[]={
 {.id="STR-PREFETCH",.sev=2,.zh="清除预取字符串",.en="prefetch-clear string",
  .ns="defense-evasion",.attck="T1070.004",.any_string="prefetch"},
 {.id="STR-VOLUME-SERIAL",.sev=2,.zh="读卷序列号字符串",.en="volume serial string",
- .ns="host-interaction",.attck="T112",.any_string="VolumeSerial"},
+ .ns="host-interaction",.any_string="VolumeSerial"},
 };
 
 
@@ -140,7 +140,6 @@ static const struct { const char *id, *name; } ATTK_NAMES[]={
 {"T1070.004","Indicator Removal: File Deletion"},
 {"T1070.006","Indicator Removal: Timestomp"},
 {"T1036.005","Masquerading: Match Legitimate Name or Location"},
-{"T112","Video Capture"},
 };
 const char *attck_name(const char *technique_id){
     for(size_t i=0;i<sizeof ATTK_NAMES/sizeof*ATTK_NAMES;i++)

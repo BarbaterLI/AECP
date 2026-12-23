@@ -1,7 +1,7 @@
-/* tlsh.h — pure-C reimplementation of TLSH core (v1.2)
- * Algorithm per Trend Micro TLSH (Apache-2.0 OR BSD dual license, re-implemented
- * from the published spec, no original code copied).
- * Produces 70-hex-char hash (35 bytes, "T1" + 34 hex) + similarity score. */
+/* tlsh.h — TLSH-inspired fuzzy hash (v1.2, audit P1 disclosure):
+ * NOT wire-compatible with Trend Micro TLSH (RNG tables/quantization/serialization
+ * differ from the spec). Internal-clustering use only — do NOT submit to VT/tlsldb.
+ * For external-compare needs, future work: port reference tables + 70-hex format. */
 #ifndef AECP_TLSH_H
 #define AECP_TLSH_H
 #include <stdint.h>

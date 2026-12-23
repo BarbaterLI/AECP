@@ -153,13 +153,13 @@ void pe_parse_dotnet(pe_obj *p){
     const unsigned char *q=md+20+((verlen+3)&~3u);
     uint16_t nstreams=rd16(q+2);
     q+=4;
-    const unsigned char *strh=NULL,*tilde=NULL;
+    const unsigned char *strh=NULL,*tilde=NULL; size_t strsz=0;
     for(uint16_t s=0;s<nstreams&&s<16;s++){
         if((size_t)(q-md)+8>a+16){ break; }
         uint32_t off=rd32(q); (void)rd32(q+4); q+=8;
         const char *nm=(const char*)q;
         size_t nl=strnlen(nm,32)+1; q+=(nl+3)&~(size_t)3;
-        if(!strcmp(nm,"#Strings")) strh=md+off;
+        if(!strcmp(nm,"#Strings")){ strh=md+off; strsz=sz; }
         else if(!strcmp(nm,"#~"))   tilde=md+off;
     }
     if(!strh||!tilde) return;
@@ -188,7 +188,7 @@ void pe_parse_dotnet(pe_obj *p){
         for(uint32_t r=0;r<rows[0x1A]&&r<512;r++){
             const unsigned char *row=tilde+offs[0x1A]+(uint64_t)r*rs;
             uint32_t si = ssz==4?rd32(row):rd16(row);
-            if(si<0x100000){ const char *nm=(const char*)strh+si;
+            if(si<strsz){ const char *nm=(const char*)strh+si;
                 if(nm&&*nm) modrefs[nmodref++]=strdup(nm); }
         }
     }
@@ -199,7 +199,7 @@ void pe_parse_dotnet(pe_obj *p){
         for(uint32_t r=0;r<rows[0x23]&&r<256;r++){
             const unsigned char *row=tilde+offs[0x23]+(uint64_t)r*rs;
             uint32_t si = ssz==4?rd32(row+name_off):rd16(row+name_off);
-            if(si<0x100000){ const char *nm=(const char*)strh+si;
+            if(si<strsz){ const char *nm=(const char*)strh+si;
                 if(nm&&*nm){ p->asmrefs=realloc(p->asmrefs,(p->nasmref+1)*sizeof(char*));
                     p->asmrefs[p->nasmref++]=strdup(nm); } }
         }
@@ -216,6 +216,7 @@ void pe_parse_dotnet(pe_obj *p){
             uint32_t si = ssz==4?rd32(row+off_name):rd16(row+off_name);
             uint32_t mi = idx_size(rows[0x1A])==4?rd32(row+off_scope):rd16(row+off_scope);
             if(si>=0x100000) continue;
+            if(si>=strsz) continue;
             const char *fn=(const char*)strh+si;
             const char *dll=(mi>=1&&mi<=nmodref)?modrefs[mi-1]:"";
             if(*fn&&*dll){

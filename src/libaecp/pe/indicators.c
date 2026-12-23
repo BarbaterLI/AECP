@@ -11,8 +11,7 @@ void pe_calc_imphash(pe_obj *p){
     for(size_t i=0;i<p->nimp;i++){
         char *dll=strdup(p->imports[i].dll);
         for(char *c=dll;*c;c++) *c=(char)tolower((unsigned char)*c);
-        /* strip extension */
-        char *dot=strrchr(dll,'.'); if(dot) *dot=0;
+        /* pefile-compatible: KEEP .dll extension, skip ordinal-only entries */
         for(size_t j=0;j<p->imports[i].nf;j++){
             char *fn=p->imports[i].fns[j].name;
             if(!fn) continue;
