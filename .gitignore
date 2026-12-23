@@ -31,7 +31,9 @@
 *.lai
 *.la
 *.a
+!third_party/capstone/*.a
 *.lib
+!third_party/capstone/*.lib
 
 # Executables
 *.exe
@@ -47,7 +49,6 @@ cmake-build-*/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
-Makefile
 install_manifest.txt
 compile_commands.json
 
@@ -71,3 +72,13 @@ dist/
 *.o
 *.exe
 
+
+# runtime artifacts / junk
+core
+history.jsonl
+scatter.html
+report.json
+report.html
+gui-report.*
+session-*.aecp
+*.bak2
