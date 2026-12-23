@@ -1,0 +1,7 @@
+[
+  {"module":"KERNEL32","func":"CreateFileW","args":["wstring","dword","dword","dword","dword","dword","pointer","pointer"]},
+  {"module":"KERNEL32","func":"WriteFile","args":["handle","pointer","dword","pointer","pointer"]},
+  {"module":"KERNEL32","func":"CreateProcessW","args":["pointer","wstring","pointer","dword","dword","pointer","wstring","pointer"]},
+  {"module":"ADVAPI32","func":"RegSetValueExW","args":["handle","wstring","dword","dword","pointer","dword"]},
+  {"module":"WS2_32","func":"connect","args":["handle","pointer","dword"]}
+]

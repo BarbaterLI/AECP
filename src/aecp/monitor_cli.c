@@ -4,6 +4,7 @@
 #include "../libaecp/dyn/dyn.h"
 #include "../libaecp/dyn/dyn_internal.h"
 #include "../libaecp/util/bdna.h"
+#include "../libaecp/dyn/dyn.h"
 #include "../libaecp/web/web.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,8 +13,12 @@
 int aecp_monitor_main(int argc, char **argv){
     if(argc<1){ fprintf(stderr,"usage: aecp monitor <file> [args...] [--web] / attach <pid> [--web]\n"); return 1; }
     const char *what=argv[0];
-    bool web=false;
-    for(int i=1;i<argc;i++) if(!strcmp(argv[i],"--web")){ web=true; argv[i]=(char*)""; }
+    int32_t pid=-1;
+    bool web=false, agent=false;
+    for(int i=1;i<argc;i++){
+        if(!strcmp(argv[i],"--web")){ web=true; argv[i]=(char*)""; }
+        if(!strcmp(argv[i],"--agent")){ agent=true; argv[i]=(char*)""; }
+    }
     mon_session *m=mon_open();
     bdna_cap *dna=bdna_cap_new();
     fprintf(stderr,"⚠ AECP 是分析器不是沙箱：伴随运行 = 真实执行（真实文件/注册表/网络副作用）。\n"
@@ -23,12 +28,30 @@ int aecp_monitor_main(int argc, char **argv){
         uint32_t pid=(uint32_t)strtoul(argv[1],NULL,10);
         if(mon_attach(m,pid)<0){ fprintf(stderr,"attach failed\n"); return 2; }
     } else {
+        if(agent)
+            fprintf(stderr,"⚠ agent 模式实验性：注入是敏感操作，可能触发 EDR 告警（plan §6 红色警示）\n");
         mon_launch_opts o={0};
         o.exe=what; o.args=argc>1?argv[1]:NULL;
         o.etw=true; o.baseline=true; o.timeout_ms=0;
-        int32_t pid=mon_launch(m,&o);
+        pid=mon_launch(m,&o);
         if(pid<0){ fprintf(stderr,"launch failed\n"); mon_close(m); return 2; }
         fprintf(stderr,"target pid=%d (etw=%s baseline=on)\n",pid,m->etw_on?"on, admin":"off -> degraded");
+    }
+    if(agent&&pid>0){
+        extern bool agent_host_attach(mon_session*,DWORD);
+        extern bool agent_host_inject(DWORD,const char*);
+        extern void agent_host_drain(mon_session*);
+        extern void agent_host_close(void);
+        if(agent_host_attach(m,(DWORD)pid)){
+            char dllpath[512];
+            GetModuleFileNameA(NULL,dllpath,sizeof dllpath);
+            char *sl=strrchr(dllpath,'\\');
+            if(sl){ strcpy(sl+1,"aecp-agent.dll"); }
+            if(agent_host_inject((DWORD)pid,dllpath))
+                fprintf(stderr,"agent: injected (experimental)\n");
+            else
+                fprintf(stderr,"agent: inject FAILED (integrity/policy)\n");
+        }
     }
     if(web){
         /* static check first so Overview tab has data */
@@ -48,6 +71,7 @@ int aecp_monitor_main(int argc, char **argv){
     ev_t evs[256];
     for(;;){
         size_t n=mon_poll(m,evs,256,200);
+        { extern void agent_host_drain(mon_session*); agent_host_drain(m); }
         for(size_t i=0;i<n;i++){
             sbuf line; sb_init(&line);
             ev_t *e=&evs[i];
